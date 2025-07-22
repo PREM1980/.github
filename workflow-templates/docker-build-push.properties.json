@@ -1,0 +1,9 @@
+{
+    "name": "Duplo Docker Build and Push",
+    "description": "Build and push Docker images to container registries with branch-based tagging strategy. Supports multiple registries, custom build contexts, and automated versioning.",
+    "categories": [
+        "Docker",
+        "CI/CD",
+        "Container Registry"
+    ]
+}

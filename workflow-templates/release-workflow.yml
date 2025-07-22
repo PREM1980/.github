@@ -1,0 +1,249 @@
+name: 'Release Workflow'
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Override Version (leave empty to use VERSION file)'
+        required: false
+        default: ''
+      force:
+        description: 'Force overwrite of existing version'
+        required: false
+        type: boolean
+        default: false
+      project_name:
+        description: 'Project name for tagging (e.g., k8s-ai-agent)'
+        required: true
+        type: string
+      registry:
+        description: 'Container registry (e.g., quay.io)'
+        default: 'quay.io'
+        required: false
+        type: string
+      image_name:
+        description: 'Docker image name (e.g., duplocloud/my-app)'
+        required: true
+        type: string
+      relevant_paths:
+        description: 'Paths to track for changes (space-separated)'
+        default: '.github/workflows/** **'
+        required: false
+        type: string
+      skip_docker_info:
+        description: 'Skip Docker image info in release notes'
+        required: false
+        type: boolean
+        default: false
+
+env:
+  GIT_USER: ${{ vars.RELEASE_BOT_USER || 'duplo-bot' }}
+  GIT_EMAIL: ${{ vars.RELEASE_BOT_EMAIL || 'joe+github-bot@duplocloud.net' }}
+  PROJECT_NAME: ${{ inputs.project_name }}
+  REGISTRY: ${{ inputs.registry || 'quay.io' }}
+  IMAGE_NAME: ${{ inputs.image_name }}
+  RELEVANT_PATHS: ${{ inputs.relevant_paths || '.github/workflows/** **' }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # CHECKOUT THE LAST RELEVANT COMMIT
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: '0'
+
+      - name: Last relevant commit
+        id: changes
+        run: |
+          set -euo pipefail
+          COMMIT="$(git log --pretty="format:%H" -1 ${{ env.RELEVANT_PATHS }})"
+          echo "commit=${COMMIT}" >> $GITHUB_OUTPUT
+          git checkout $COMMIT
+
+      # GET THE RELEASE VERSION
+      - name: Get release version
+        id: version
+        run: |
+          set -euo pipefail
+          if [ -z "${{ github.event.inputs.version }}" ]; then
+            if [ -f "VERSION" ]; then
+              VERSION="$(cat VERSION)"
+            else
+              # Fallback to date-based version if no VERSION file
+              VERSION="$(date +%Y.%m.%d)"
+            fi
+          else
+            VERSION="${{ github.event.inputs.version }}"
+          fi
+          echo "version=${VERSION}" >> $GITHUB_OUTPUT
+          echo "release=${{ env.PROJECT_NAME }}-${VERSION}" >> $GITHUB_OUTPUT
+
+      # VALIDATION: Check that no existing git tags exist
+      - name: Validate that the git tag does not exist
+        run: |
+          set -euo pipefail
+
+          # Only skip validation if force flag is true
+          if [[ "${{ github.event.inputs.force }}" != "true" ]]; then
+            # Check git tag
+            if git rev-parse v${{ steps.version.outputs.version }} >/dev/null 2>&1; then
+              echo "::error::Git tag v${{ steps.version.outputs.version }} already exists"
+              exit 1
+            fi
+            echo "::notice::Git tag validation passed - v${{ steps.version.outputs.version }} does not exist"
+          else
+            echo "::notice::Force flag provided, skipping git tag validation"
+          fi
+
+      # TAG THE RELEASE
+      - name: Tag the release
+        run: |
+          git config --global user.name "${{ env.GIT_USER }}"
+          git config --global user.email "${{ env.GIT_EMAIL }}"
+
+          if [[ "${{ github.event.inputs.force }}" == "true" ]]; then
+            # Force tag if force flag is true
+            git tag -f v${{ steps.version.outputs.version }}
+            git push origin -f v${{ steps.version.outputs.version }}
+          else
+            git tag v${{ steps.version.outputs.version }}
+            git push origin v${{ steps.version.outputs.version }}
+          fi
+
+      # CREATE GITHUB RELEASE
+      - name: Generate release notes
+        id: release-notes
+        run: |
+          set -euo pipefail
+          
+          VERSION=${{ steps.version.outputs.version }}
+          PROJECT_NAME=${{ env.PROJECT_NAME }}
+          
+          # Get the previous tag
+          PREVIOUS_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
+          
+          # Generate release notes
+          if [[ -n "${PREVIOUS_TAG}" ]]; then
+            echo "## Changes since ${PREVIOUS_TAG}" > release_notes.md
+            echo "" >> release_notes.md
+            git log --oneline ${PREVIOUS_TAG}..HEAD --pretty=format:"- %s (%h)" >> release_notes.md
+          else
+            echo "## Initial Release" > release_notes.md
+            echo "" >> release_notes.md
+            echo "First release of ${PROJECT_NAME}" >> release_notes.md
+          fi
+          
+          # Add Docker image info if not skipped
+          if [[ "${{ inputs.skip_docker_info }}" != "true" ]]; then
+            echo "" >> release_notes.md
+            echo "## Docker Image" >> release_notes.md
+            echo "- **Registry:** ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" >> release_notes.md
+            echo "- **Tag:** v${VERSION}" >> release_notes.md
+            echo "- **Pull Command:** \`docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${VERSION}\`" >> release_notes.md
+          fi
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: ${{ env.PROJECT_NAME }} v${{ steps.version.outputs.version }}
+          body_path: release_notes.md
+          draft: false
+          prerelease: false
+          token: ${{ secrets.RELEASE_BOT_GITHUB_TOKEN }}
+
+      # NEXT DEVELOPMENT CYCLE
+      - name: Checkout main for version bump
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: '0'
+          persist-credentials: false
+
+      - name: Version bump
+        run: |
+          set -euo pipefail
+
+          # Configure git
+          git config --global user.name "${{ env.GIT_USER }}"
+          git config --global user.email "${{ env.GIT_EMAIL }}"
+
+          # Check if VERSION file exists
+          if [ ! -f "VERSION" ]; then
+            echo "::notice::No VERSION file found, skipping version bump"
+            exit 0
+          fi
+
+          current="$(cat VERSION)"
+          override="${{ github.event.inputs.version }}"
+
+          # Function to convert to semver if needed
+          to_semver() {
+            local ver=$1
+            if [[ $ver =~ ^[0-9]+$ ]]; then
+              echo "0.0.$ver"
+            elif [[ $ver =~ ^[0-9]+\.[0-9]+$ ]]; then
+              echo "$ver.0"
+            else
+              echo "$ver"
+            fi
+          }
+
+          if [ -n "$override" ]; then
+            if [[ $override =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              major="${BASH_REMATCH[1]}"
+              minor="${BASH_REMATCH[2]}"
+              patch="${BASH_REMATCH[3]}"
+              next_ver="${major}.${minor}.$((patch + 1))"
+            else
+              next_ver="$((override + 1))"
+            fi
+          else
+            semver=$(to_semver "$current")
+            if [[ $semver =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              major="${BASH_REMATCH[1]}"
+              minor="${BASH_REMATCH[2]}"
+              patch="${BASH_REMATCH[3]}"
+              next_ver="${major}.${minor}.$((patch + 1))"
+            else
+              next_ver="$((current + 1))"
+            fi
+          fi
+
+          # Only update if version changed
+          if [ "$current" != "$next_ver" ]; then
+            echo "$next_ver" > VERSION
+            git add VERSION
+            git commit -m "[${{ env.PROJECT_NAME }}] version bump to $next_ver [skip ci]" || true
+          else
+            echo "Version unchanged, skipping commit"
+          fi
+
+      - name: Push to main
+        if: ${{ success() }}
+        uses: ad-m/github-push-action@v0.8.0
+        with:
+          github_token: ${{ secrets.RELEASE_BOT_GITHUB_TOKEN }}
+          branch: main
+
+      - name: Push to dev (if exists)
+        if: ${{ success() }}
+        continue-on-error: true
+        uses: ad-m/github-push-action@v0.8.0
+        with:
+          github_token: ${{ secrets.RELEASE_BOT_GITHUB_TOKEN }}
+          branch: dev
+
+      - name: Release summary
+        run: |
+          echo "## Release Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Project:** ${{ env.PROJECT_NAME }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Version:** v${{ steps.version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Git Tag:** v${{ steps.version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Release:** [View Release](https://github.com/${{ github.repository }}/releases/tag/v${{ steps.version.outputs.version }})" >> $GITHUB_STEP_SUMMARY
+          if [[ "${{ inputs.skip_docker_info }}" != "true" ]]; then
+            echo "- **Docker Image:** ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          fi
