@@ -32,6 +32,11 @@ on:
         default: true
         required: false
         type: boolean
+      build_args:
+        description: 'Build arguments for Docker build (comma-separated key=value pairs)'
+        default: ''
+        required: false
+        type: string
     secrets:
       REGISTRY_USERNAME:
         description: 'Registry username'
@@ -80,6 +85,11 @@ on:
         default: true
         required: false
         type: boolean
+      build_args:
+        description: 'Build arguments for Docker build (comma-separated key=value pairs)'
+        default: ''
+        required: false
+        type: string
   push:
     branches:
       - main
@@ -98,6 +108,7 @@ env:
   DOCKERFILE_PATH: ${{ inputs.dockerfile_path || 'Dockerfile' }}
   PLATFORMS: ${{ inputs.platforms || 'linux/amd64,linux/arm64' }}
   ENABLE_CACHE: ${{ inputs.enable_cache || true }}
+  BUILD_ARGS: ${{ inputs.build_args || '' }}
 
 jobs:
   build-and-push:
@@ -174,6 +185,7 @@ jobs:
           cache-from: ${{ env.ENABLE_CACHE == 'true' && 'type=gha' || '' }}
           cache-to: ${{ env.ENABLE_CACHE == 'true' && 'type=gha,mode=max' || '' }}
           platforms: ${{ env.PLATFORMS }}
+          build-args: ${{ env.BUILD_ARGS != '' && env.BUILD_ARGS || '' }}
 
       - name: Output build summary
         run: |
