@@ -26,18 +26,30 @@ jobs:
         with:
           fetch-depth: 0
       
-      - name: Checkout .github repo for shared config
-        uses: actions/checkout@v4
-        with:
-          repository: duplocloud-internal/.github
-          ref: main
-          path: .github-config
+      # Create gitleaks configuration file from the shared template
+      - name: Create gitleaks config
+        run: |
+          cat > gitleaks.toml << 'EOL'
+          title = "gitleaks config"
+
+          [extend]
+          # Keep all the default rules
+          useDefault = true
+
+          [[rules]]
+          id = "duplocloud-api-key"
+          description = "Detected DuploCloud API key which could compromise security by exposing sensitive API access."
+          regex = '''AQAAANCMnd8BFdERjHoAwE_Cl-sBAAAA7vHAzyaNpES8F7Zc9hjspgAAAAACAAAAAAAQZgAAAAEAACAAA[0-9a-zA-Z\-_\.]{200,}'''
+          keywords = [
+              "AQAAANCMnd8BFdERjHoAwE_Cl-sBAAAA7vHAzyaNpES8F7Zc9hjspgAAAAACAAAAAAAQZgAAAAEAACAAA",
+          ]
+          EOL
       
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITLEAKS_GITHUB_TOKEN }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
-          GITLEAKS_CONFIG: .github-config/.github/workflows/gitleaks.toml
+          GITLEAKS_CONFIG: gitleaks.toml
           GITLEAKS_NOTIFY_USER_LIST: ${{ inputs.gitleaks-notify-user-list }}
   
   test:
