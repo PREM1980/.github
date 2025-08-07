@@ -39,9 +39,9 @@ jobs:
           [[rules]]
           id = "duplocloud-api-key"
           description = "Detected DuploCloud API key which could compromise security by exposing sensitive API access."
-          regex = '''AQAAANCMnd8BFdERjHoAwE_Cl-sBAAAA7vHAzyaNpES8F7Zc9hjspgAAAAACAAAAAAAQZgAAAAEAACAAA[0-9a-zA-Z\-_\.]{200,}'''
+          regex = '''AQAAANCMnd8BFdERjHoAwE_Cl-sB[A-Za-z0-9/\+\=\-_\.]{20,}'''
           keywords = [
-              "AQAAANCMnd8BFdERjHoAwE_Cl-sBAAAA7vHAzyaNpES8F7Zc9hjspgAAAAACAAAAAAAQZgAAAAEAACAAA",
+              "AQAAANCMnd8BFdERjHoAwE_Cl-sB",
           ]
           EOL
       
