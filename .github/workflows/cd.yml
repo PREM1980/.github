@@ -13,7 +13,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          
+
   deploy-to-qa:
     name: Deploy to QA
     runs-on: 'ubuntu-latest'
