@@ -1,0 +1,33 @@
+name: 'Reusable CD Pipeline'
+
+on:
+  workflow_call:
+
+
+jobs:
+  deploy-to-dev:
+    name: Deploy to Dev
+    runs-on: 'ubuntu-latest'
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          
+  deploy-to-qa:
+    name: Deploy to QA
+    runs-on: 'ubuntu-latest'
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+  
+  deploy-to-prod:
+    name: Deploy to Prod
+    runs-on: 'ubuntu-latest'
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
