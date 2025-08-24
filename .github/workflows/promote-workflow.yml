@@ -223,18 +223,18 @@ jobs:
         uses: duplocloud/actions@main
         env:
           DUPLO_TOKEN: ${{ secrets.DUPLO_TOKEN_SALESDEMO }}
-          DUPLO_HOST: ${{ env.DUPLO_HOST }}
-          DUPLO_TENANT: ${{ env.DUPLO_TENANT }}
+          DUPLO_HOST: https://salesdemo.duplocloud.net
+          DUPLO_TENANT: ai-suite
         with:
-          tenant: ${{ env.DUPLO_TENANT }}
+          tenant: ai-suite
           
       - name: Update Image
         id: deploy-service
         uses: duplocloud/actions/update-image@main
         env:
           DUPLO_TOKEN: ${{ secrets.DUPLO_TOKEN_SALESDEMO }}
-          DUPLO_HOST: ${{ env.DUPLO_HOST }}
-          DUPLO_TENANT: ai-demo
+          DUPLO_HOST: https://salesdemo.duplocloud.net
+          DUPLO_TENANT: ai-suite
         with:
           type: service
           name: k8s-dev
