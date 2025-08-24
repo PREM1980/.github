@@ -41,9 +41,15 @@ on:
       RC_BOT_GITHUB_TOKEN:
         description: 'GitHub token for RC bot'
         required: true
-      DEPLOY_TOKEN:
-        description: 'Token used for deployments'
-        required: false
+      DUPLO_TOKEN_TEST10:
+        description: 'Token for dev environment (test10)'
+        required: true
+      DUPLO_TOKEN_SCRATCH04:
+        description: 'Token for QA environment (scratch04)'
+        required: true
+      DUPLO_TOKEN_SALESDEMO:
+        description: 'Token for prod environment (salesdemo)'
+        required: true
     outputs:
       rc_version:
         description: 'Released RC version'
@@ -169,7 +175,7 @@ jobs:
           image_name: ${{ env.IMAGE_NAME }}
           perform_verification: true
         secrets:
-          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          DUPLO_TOKEN_SCRATCH04: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
 
       # SEND NOTIFICATION
       - name: Send notification
