@@ -20,7 +20,7 @@ on:
         description: 'Duplo service name'
         required: false
         type: string
-        default: 'k8s-ai-agent'
+        default: 'k8s-dev'
       dev_portal:
         description: 'Duplo portal name for dev environment'
         required: false
