@@ -59,10 +59,10 @@ jobs:
     outputs:
       deployment_url: ${{ steps.determine-env.outputs.url }}
       deployment_status: ${{ steps.deploy-service.outputs.status }}
-      secrets:
-        DUPLO_TOKEN_test10: ${{ secrets.DUPLO_TOKEN_test10 }}
-        DUPLO_TOKEN_scratch04: ${{ secrets.DUPLO_TOKEN_scratch04 }}
-        DUPLO_TOKEN_salesdemo: ${{ secrets.DUPLO_TOKEN_salesdemo }}
+    env:
+      DUPLO_TOKEN_test10: ${{ secrets.DUPLO_TOKEN_test10 }}
+      DUPLO_TOKEN_scratch04: ${{ secrets.DUPLO_TOKEN_scratch04 }}
+      DUPLO_TOKEN_salesdemo: ${{ secrets.DUPLO_TOKEN_salesdemo }}
       
     steps:
       - name: Checkout
