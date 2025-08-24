@@ -90,33 +90,44 @@ jobs:
           
           echo "Deploying to ${ENVIRONMENT} (${TARGET})"
           
-      # Prepare environment-specific token variable
-      - name: Set Duplo token based on environment
-        id: set-token
+      # Set environment variables directly
+      - name: Set environment variables
+        id: set-env
         run: |
           if [[ "${{ steps.determine-env.outputs.environment }}" == "dev" ]]; then
-            TOKEN_VAR="DUPLO_TOKEN_$(echo "${{ inputs.dev_tenant }}" | tr '[:lower:]' '[:upper:]')"
-            echo "token_var=$TOKEN_VAR" >> $GITHUB_OUTPUT
-            echo "Using token variable: $TOKEN_VAR"
+            TENANT="${{ inputs.dev_tenant }}"
+            TENANT_UPPER=$(echo "$TENANT" | tr '[:lower:]' '[:upper:]')
+            echo "TENANT=$TENANT" >> $GITHUB_ENV
+            echo "TENANT_UPPER=$TENANT_UPPER" >> $GITHUB_ENV
+            echo "TARGET_ENV=DEV" >> $GITHUB_ENV
           elif [[ "${{ steps.determine-env.outputs.environment }}" == "qa" ]]; then
-            TOKEN_VAR="DUPLO_TOKEN_$(echo "${{ inputs.qa_tenant }}" | tr '[:lower:]' '[:upper:]')"
-            echo "token_var=$TOKEN_VAR" >> $GITHUB_OUTPUT
-            echo "Using token variable: $TOKEN_VAR"
+            TENANT="${{ inputs.qa_tenant }}"
+            TENANT_UPPER=$(echo "$TENANT" | tr '[:lower:]' '[:upper:]')
+            echo "TENANT=$TENANT" >> $GITHUB_ENV
+            echo "TENANT_UPPER=$TENANT_UPPER" >> $GITHUB_ENV
+            echo "TARGET_ENV=QA" >> $GITHUB_ENV
           elif [[ "${{ steps.determine-env.outputs.environment }}" == "prod" ]]; then
-            TOKEN_VAR="DUPLO_TOKEN_$(echo "${{ inputs.prod_tenant }}" | tr '[:lower:]' '[:upper:]')"
-            echo "token_var=$TOKEN_VAR" >> $GITHUB_OUTPUT
-            echo "Using token variable: $TOKEN_VAR"
+            TENANT="${{ inputs.prod_tenant }}"
+            TENANT_UPPER=$(echo "$TENANT" | tr '[:lower:]' '[:upper:]')
+            echo "TENANT=$TENANT" >> $GITHUB_ENV
+            echo "TENANT_UPPER=$TENANT_UPPER" >> $GITHUB_ENV
+            echo "TARGET_ENV=PROD" >> $GITHUB_ENV
           else
-            TOKEN_VAR="DUPLO_TOKEN_DEFAULT"
-            echo "token_var=$TOKEN_VAR" >> $GITHUB_OUTPUT
-            echo "Using token variable: $TOKEN_VAR"
+            TENANT="${{ inputs.dev_tenant }}"
+            TENANT_UPPER=$(echo "$TENANT" | tr '[:lower:]' '[:upper:]')
+            echo "TENANT=$TENANT" >> $GITHUB_ENV
+            echo "TENANT_UPPER=$TENANT_UPPER" >> $GITHUB_ENV
+            echo "TARGET_ENV=DEV" >> $GITHUB_ENV
           fi
+          
+          echo "DUPLO_HOST=https://${{ steps.determine-env.outputs.target }}.duplocloud.net" >> $GITHUB_ENV
+          echo "Environment: $TARGET_ENV, Tenant: $TENANT, Tenant Upper: $TENANT_UPPER, Host: $DUPLO_HOST"
       
       - name: Duplo Setup
         uses: duplocloud/actions@main
         env:
-          DUPLO_TOKEN: ${{ secrets[steps.set-token.outputs.token_var] || secrets.DEPLOY_TOKEN }}
-          DUPLO_HOST: https://test10.duplocloud.net
+          DUPLO_TOKEN: ${{ secrets[format('DUPLO_TOKEN_{0}', env.TENANT_UPPER)] }}
+          DUPLO_HOST: ${{ env.DUPLO_HOST }}
           DUPLO_TENANT: ${{ steps.determine-env.outputs.target }}
         with:
           tenant: ${{ steps.determine-env.outputs.target }}
@@ -125,8 +136,8 @@ jobs:
         id: deploy-service
         uses: duplocloud/actions/update-image@main
         env:
-          DUPLO_TOKEN: ${{ secrets[steps.set-token.outputs.token_var] || secrets.DEPLOY_TOKEN }}
-          DUPLO_HOST: https://test10.duplocloud.net
+          DUPLO_TOKEN: ${{ secrets[format('DUPLO_TOKEN_{0}', env.TENANT_UPPER)] }}
+          DUPLO_HOST: ${{ env.DUPLO_HOST }}
           DUPLO_TENANT: ${{ steps.determine-env.outputs.target }}
         with:
           type: service
