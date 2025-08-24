@@ -238,7 +238,7 @@ jobs:
         with:
           type: service
           name: k8s-dev
-          image: ${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}
+          image: ${{ inputs.registry }}/${{ inputs.image_name }}:v${{ steps.release-version.outputs.version }}
 
       # BUMP VERSION FILE FOR NEXT CYCLE
       - name: Version bump
