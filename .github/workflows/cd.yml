@@ -21,26 +21,36 @@ on:
         required: false
         type: string
         default: 'k8s-ai-agent'
-      dev_tenant:
-        description: 'Duplo tenant name for dev environment'
+      dev_portal:
+        description: 'Duplo portal name for dev environment'
         required: false
         type: string
         default: 'test10'
-      qa_tenant:
-        description: 'Duplo tenant name for QA environment'
+      qa_portal:
+        description: 'Duplo portal name for QA environment'
         required: false
         type: string
         default: 'scratch04'
-      prod_tenant:
-        description: 'Duplo tenant name for prod environment'
+      prod_portal:
+        description: 'Duplo portal name for prod environment'
         required: false
         type: string
         default: 'salesdemo'
-      perform_verification:
-        description: 'Whether to perform post-deployment verification'
+      dev_tenant:
+        description: 'Tenant name within dev portal'
         required: false
-        type: boolean
-        default: false
+        type: string
+        default: 'dev'
+      qa_tenant:
+        description: 'Tenant name within qa portal'
+        required: false
+        type: string
+        default: 'qa'
+      prod_tenant:
+        description: 'Tenant name within prod portal'
+        required: false
+        type: string
+        default: 'ai-prod'
     secrets:
       DUPLO_TOKEN_TEST10:
         description: 'Token for dev environment (test10)'
@@ -77,58 +87,63 @@ jobs:
           IMAGE_TAG="${{ inputs.image_tag }}"
           
           # Determine environment based on tag format
-          if [[ "${IMAGE_TAG}" == *"-rc."* ]]; then
+          if [[ "${IMAGE_TAG}" == *"-rc.*" ]]; then
             # RC version format: vX.Y.Z-rc.N
             ENVIRONMENT="qa"
-            TARGET="${{ inputs.qa_tenant }}"
+            PORTAL="${{ inputs.qa_portal }}"
+            TENANT="${{ inputs.qa_tenant }}"
           elif [[ "${IMAGE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             # Production version format: vX.Y.Z
             ENVIRONMENT="prod"
-            TARGET="${{ inputs.prod_tenant }}"
+            PORTAL="${{ inputs.prod_portal }}"
+            TENANT="${{ inputs.prod_tenant }}"
           else
             # All other formats (branch builds, etc.) go to dev
             ENVIRONMENT="dev"
-            TARGET="${{ inputs.dev_tenant }}"
+            PORTAL="${{ inputs.dev_portal }}"
+            TENANT="${{ inputs.dev_tenant }}"
           fi
           
           echo "environment=${ENVIRONMENT}" >> $GITHUB_OUTPUT
-          echo "target=${TARGET}" >> $GITHUB_OUTPUT
-          echo "url=https://${TARGET}.duplocloud.net/${{ inputs.service_name }}" >> $GITHUB_OUTPUT
+          echo "portal=${PORTAL}" >> $GITHUB_OUTPUT
+          echo "tenant=${TENANT}" >> $GITHUB_OUTPUT
+          echo "url=https://${PORTAL}.duplocloud.net/${{ inputs.service_name }}" >> $GITHUB_OUTPUT
           
-          echo "Deploying to ${ENVIRONMENT} (${TARGET})"
+          echo "Deploying to ${ENVIRONMENT} (${TENANT})"
           
       # Set environment variables directly
       - name: Set environment variables
         id: set-env
         run: |
           if [[ "${{ steps.determine-env.outputs.environment }}" == "dev" ]]; then
-            TENANT="${{ inputs.dev_tenant }}"
-            TENANT_UPPER=$(echo "$TENANT" | tr '[:lower:]' '[:upper:]')
-            echo "TENANT=$TENANT" >> $GITHUB_ENV
-            echo "TENANT_UPPER=$TENANT_UPPER" >> $GITHUB_ENV
+            PORTAL="${{ inputs.dev_portal }}"
+            PORTAL_UPPER=$(echo "$PORTAL" | tr '[:lower:]' '[:upper:]')
+            echo "PORTAL=$PORTAL" >> $GITHUB_ENV
+            echo "PORTAL_UPPER=$PORTAL_UPPER" >> $GITHUB_ENV
             echo "TARGET_ENV=DEV" >> $GITHUB_ENV
           elif [[ "${{ steps.determine-env.outputs.environment }}" == "qa" ]]; then
-            TENANT="${{ inputs.qa_tenant }}"
-            TENANT_UPPER=$(echo "$TENANT" | tr '[:lower:]' '[:upper:]')
-            echo "TENANT=$TENANT" >> $GITHUB_ENV
-            echo "TENANT_UPPER=$TENANT_UPPER" >> $GITHUB_ENV
+            PORTAL="${{ inputs.qa_portal }}"
+            PORTAL_UPPER=$(echo "$PORTAL" | tr '[:lower:]' '[:upper:]')
+            echo "PORTAL=$PORTAL" >> $GITHUB_ENV
+            echo "PORTAL_UPPER=$PORTAL_UPPER" >> $GITHUB_ENV
             echo "TARGET_ENV=QA" >> $GITHUB_ENV
           elif [[ "${{ steps.determine-env.outputs.environment }}" == "prod" ]]; then
-            TENANT="${{ inputs.prod_tenant }}"
-            TENANT_UPPER=$(echo "$TENANT" | tr '[:lower:]' '[:upper:]')
-            echo "TENANT=$TENANT" >> $GITHUB_ENV
-            echo "TENANT_UPPER=$TENANT_UPPER" >> $GITHUB_ENV
+            PORTAL="${{ inputs.prod_portal }}"
+            PORTAL_UPPER=$(echo "$PORTAL" | tr '[:lower:]' '[:upper:]')
+            echo "PORTAL=$PORTAL" >> $GITHUB_ENV
+            echo "PORTAL_UPPER=$PORTAL_UPPER" >> $GITHUB_ENV
             echo "TARGET_ENV=PROD" >> $GITHUB_ENV
           else
-            TENANT="${{ inputs.dev_tenant }}"
-            TENANT_UPPER=$(echo "$TENANT" | tr '[:lower:]' '[:upper:]')
-            echo "TENANT=$TENANT" >> $GITHUB_ENV
-            echo "TENANT_UPPER=$TENANT_UPPER" >> $GITHUB_ENV
+            PORTAL="${{ inputs.dev_portal }}"
+            PORTAL_UPPER=$(echo "$PORTAL" | tr '[:lower:]' '[:upper:]')
+            echo "PORTAL=$PORTAL" >> $GITHUB_ENV
+            echo "PORTAL_UPPER=$PORTAL_UPPER" >> $GITHUB_ENV
             echo "TARGET_ENV=DEV" >> $GITHUB_ENV
           fi
           
-          echo "DUPLO_HOST=https://${{ steps.determine-env.outputs.target }}.duplocloud.net" >> $GITHUB_ENV
-          echo "Environment: $TARGET_ENV, Tenant: $TENANT, Tenant Upper: $TENANT_UPPER, Host: $DUPLO_HOST"
+          echo "DUPLO_HOST=https://${{ steps.determine-env.outputs.portal }}.duplocloud.net" >> $GITHUB_ENV
+          echo "DUPLO_TENANT=${{ steps.determine-env.outputs.tenant }}" >> $GITHUB_ENV
+          echo "Environment: $TARGET_ENV, Portal: $PORTAL, Portal Upper: $PORTAL_UPPER, Tenant: ${{ steps.determine-env.outputs.tenant }}, Host: $DUPLO_HOST"
       
       - name: Duplo Setup
         uses: duplocloud/actions@main
@@ -140,9 +155,9 @@ jobs:
               secrets.DUPLO_TOKEN_SALESDEMO
             }}
           DUPLO_HOST: ${{ env.DUPLO_HOST }}
-          DUPLO_TENANT: ${{ steps.determine-env.outputs.target }}
+          DUPLO_TENANT: ${{ env.DUPLO_TENANT }}
         with:
-          tenant: ${{ steps.determine-env.outputs.target }}
+          tenant: ${{ env.DUPLO_TENANT }}
           
       - name: Update Image
         id: deploy-service
@@ -155,20 +170,36 @@ jobs:
               secrets.DUPLO_TOKEN_SALESDEMO
             }}
           DUPLO_HOST: ${{ env.DUPLO_HOST }}
-          DUPLO_TENANT: ${{ steps.determine-env.outputs.target }}
+          DUPLO_TENANT: ${{ env.DUPLO_TENANT }}
         with:
           type: service
           name: ${{ inputs.service_name }}
           image: ${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}
-          
+
+      - name: Deployment summary
+        run: |
+          echo "## Deployment Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Environment:** ${{ steps.determine-env.outputs.environment }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Portal:** ${{ steps.determine-env.outputs.portal }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Tenant:** ${{ steps.determine-env.outputs.tenant }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Image:** ${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Service:** ${{ inputs.service_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **URL:** ${{ steps.determine-env.outputs.url }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status:** ${{ steps.deploy-service.outputs.status || 'completed' }}" >> $GITHUB_STEP_SUMMARY
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
       - name: Post-deployment verification
-        if: inputs.perform_verification
         run: |
           echo "Performing post-deployment verification..."
           # Placeholder for verification logic
           # Could use curl to check if service is responding
           echo "Verification completed successfully"
           
+  notify:
+    runs-on: ubuntu-latest
+    steps:
       - name: Send deployment notification
         run: |
           echo "Sending deployment notification..."
@@ -176,12 +207,3 @@ jobs:
           # Could use Slack webhook, email notification, etc.
           echo "Notification sent"
           
-      - name: Deployment summary
-        run: |
-          echo "## Deployment Summary" >> $GITHUB_STEP_SUMMARY
-          echo "- **Environment:** ${{ steps.determine-env.outputs.environment }} (${{ steps.determine-env.outputs.target }})" >> $GITHUB_STEP_SUMMARY
-          echo "- **Image:** ${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Service:** ${{ inputs.service_name }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **URL:** ${{ steps.determine-env.outputs.url }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Status:** ${{ steps.deploy-service.outputs.status || 'completed' }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Verification:** ${{ inputs.perform_verification }}" >> $GITHUB_STEP_SUMMARY
