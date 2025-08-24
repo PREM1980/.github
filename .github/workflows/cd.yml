@@ -40,7 +40,7 @@ on:
         description: 'Tenant name within dev portal'
         required: false
         type: string
-        default: 'dev'
+        default: 'dev01'
       qa_tenant:
         description: 'Tenant name within qa portal'
         required: false
