@@ -95,15 +95,22 @@ jobs:
         id: set-token
         run: |
           if [[ "${{ steps.determine-env.outputs.environment }}" == "dev" ]]; then
-            echo "token_var=DUPLO_TOKEN_$(echo "${{ inputs.dev_tenant }}" | tr '[:lower:]' '[:upper:]')" >> $GITHUB_OUTPUT
+            TOKEN_VAR="DUPLO_TOKEN_$(echo "${{ inputs.dev_tenant }}" | tr '[:lower:]' '[:upper:]')"
+            echo "token_var=$TOKEN_VAR" >> $GITHUB_OUTPUT
+            echo "Using token variable: $TOKEN_VAR"
           elif [[ "${{ steps.determine-env.outputs.environment }}" == "qa" ]]; then
-            echo "token_var=DUPLO_TOKEN_$(echo "${{ inputs.qa_tenant }}" | tr '[:lower:]' '[:upper:]')" >> $GITHUB_OUTPUT
+            TOKEN_VAR="DUPLO_TOKEN_$(echo "${{ inputs.qa_tenant }}" | tr '[:lower:]' '[:upper:]')"
+            echo "token_var=$TOKEN_VAR" >> $GITHUB_OUTPUT
+            echo "Using token variable: $TOKEN_VAR"
           elif [[ "${{ steps.determine-env.outputs.environment }}" == "prod" ]]; then
-            echo "token_var=DUPLO_TOKEN_$(echo "${{ inputs.prod_tenant }}" | tr '[:lower:]' '[:upper:]')" >> $GITHUB_OUTPUT
+            TOKEN_VAR="DUPLO_TOKEN_$(echo "${{ inputs.prod_tenant }}" | tr '[:lower:]' '[:upper:]')"
+            echo "token_var=$TOKEN_VAR" >> $GITHUB_OUTPUT
+            echo "Using token variable: $TOKEN_VAR"
           else
-            echo "token_var=DUPLO_TOKEN_DEFAULT" >> $GITHUB_OUTPUT
+            TOKEN_VAR="DUPLO_TOKEN_DEFAULT"
+            echo "token_var=$TOKEN_VAR" >> $GITHUB_OUTPUT
+            echo "Using token variable: $TOKEN_VAR"
           fi
-          echo "Using token variable: ${{ steps.set-token.outputs.token_var }}"
       
       - name: Duplo Setup
         uses: duplocloud/actions@main
