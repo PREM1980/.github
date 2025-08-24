@@ -181,11 +181,10 @@ jobs:
           DUPLO_TOKEN: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
           DUPLO_HOST: https://scratch04.duplocloud.net
           DUPLO_TENANT: qa01
-          NAME: k8s-qa
         with:
-          service: k8s-qa
+          type: service
+          name: k8s-qa
           image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.rc-version.outputs.version }}
-          DUPLO_TENANT: qa01
 
       # SEND NOTIFICATION
       - name: Send notification
