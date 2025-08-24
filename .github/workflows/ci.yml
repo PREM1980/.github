@@ -155,7 +155,7 @@ jobs:
           # Determine docker tag based on branch
           if [[ "${BRANCH_NAME}" == "main" ]]; then
             # For main branch, tag with branch/commit format
-            DOCKER_TAGS="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${BRANCH_NAME}/${SHORT_SHA}"
+            DOCKER_TAGS="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${BRANCH_NAME}-${SHORT_SHA}"
           elif [[ "${BRANCH_NAME}" == "dev" ]]; then
             BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
             DOCKER_TAGS="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:dev-${VERSION}-${BUILD_NUMBER},${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:dev-${VERSION}-${SHORT_SHA}"
