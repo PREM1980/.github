@@ -90,15 +90,37 @@ jobs:
           
           echo "Deploying to ${ENVIRONMENT} (${TARGET})"
           
+      # Prepare environment-specific token variable
+      - name: Set Duplo token based on environment
+        id: set-token
+        run: |
+          if [[ "${{ steps.determine-env.outputs.environment }}" == "dev" ]]; then
+            echo "token_var=DUPLO_TOKEN_${{ inputs.dev_tenant }}" >> $GITHUB_OUTPUT
+          elif [[ "${{ steps.determine-env.outputs.environment }}" == "qa" ]]; then
+            echo "token_var=DUPLO_TOKEN_${{ inputs.qa_tenant }}" >> $GITHUB_OUTPUT
+          elif [[ "${{ steps.determine-env.outputs.environment }}" == "prod" ]]; then
+            echo "token_var=DUPLO_TOKEN_${{ inputs.prod_tenant }}" >> $GITHUB_OUTPUT
+          else
+            echo "token_var=DUPLO_TOKEN_DEFAULT" >> $GITHUB_OUTPUT
+          fi
+          echo "Using token variable: ${{ steps.set-token.outputs.token_var }}"
+      
       - name: Duplo Setup
         uses: duplocloud/actions@main
+        env:
+          DUPLO_TOKEN: ${{ secrets[steps.set-token.outputs.token_var] || secrets.DEPLOY_TOKEN }}
+          DUPLO_HOST: ${{ vars.DUPLO_HOST || 'portal.duplocloud.net' }}
+          DUPLO_TENANT: ${{ steps.determine-env.outputs.target }}
         with:
-          token: ${{ secrets.DEPLOY_TOKEN }}
           tenant: ${{ steps.determine-env.outputs.target }}
           
       - name: Update Image
         id: deploy-service
         uses: duplocloud/actions/update-image@main
+        env:
+          DUPLO_TOKEN: ${{ secrets[steps.set-token.outputs.token_var] || secrets.DEPLOY_TOKEN }}
+          DUPLO_HOST: ${{ vars.DUPLO_HOST || 'portal.duplocloud.net' }}
+          DUPLO_TENANT: ${{ steps.determine-env.outputs.target }}
         with:
           type: service
           name: ${{ inputs.service_name }}
