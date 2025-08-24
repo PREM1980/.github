@@ -54,6 +54,12 @@ on:
       image_digest:
         description: 'Image digest'
         value: ${{ jobs.build-and-push.outputs.image_digest }}
+      deploy_tag:
+        description: 'Deploy tag'
+        value: ${{ jobs.build-and-push.outputs.deploy_tag }}
+      commit:
+        description: 'Commit hash'
+        value: ${{ jobs.build-and-push.outputs.commit }}
   workflow_dispatch:
     inputs:
       registry:
