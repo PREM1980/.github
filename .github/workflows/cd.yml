@@ -130,13 +130,7 @@ jobs:
       - name: Duplo Setup
         uses: duplocloud/actions@main
         env:
-          DUPLO_TOKEN: >
-            ${{
-              steps.determine-env.outputs.environment == 'dev' && env.DUPLO_TOKEN_TEST10 ||
-              steps.determine-env.outputs.environment == 'qa' && env.DUPLO_TOKEN_SCRATCH04 ||
-              steps.determine-env.outputs.environment == 'prod' && env.DUPLO_TOKEN_SALESDEMO ||
-              env.DUPLO_TOKEN_TEST10
-            }}
+          DUPLO_TOKEN: ${{ env.DUPLO_TOKEN_SALESDEMO }}
           DUPLO_HOST: ${{ env.DUPLO_HOST }}
           DUPLO_TENANT: ${{ steps.determine-env.outputs.target }}
         with:
@@ -146,13 +140,7 @@ jobs:
         id: deploy-service
         uses: duplocloud/actions/update-image@main
         env:
-          DUPLO_TOKEN: >
-            ${{
-              steps.determine-env.outputs.environment == 'dev' && env.DUPLO_TOKEN_TEST10 ||
-              steps.determine-env.outputs.environment == 'qa' && env.DUPLO_TOKEN_SCRATCH04 ||
-              steps.determine-env.outputs.environment == 'prod' && env.DUPLO_TOKEN_SALESDEMO ||
-              env.DUPLO_TOKEN_TEST10
-            }}
+          DUPLO_TOKEN: ${{ env.DUPLO_TOKEN_SALESDEMO }}
           DUPLO_HOST: ${{ env.DUPLO_HOST }}
           DUPLO_TENANT: ${{ steps.determine-env.outputs.target }}
         with:
