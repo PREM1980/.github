@@ -98,7 +98,7 @@ jobs:
           
       - name: Update Image
         id: deploy-service
-        uses: duplocloud/actions/update-image@v1
+        uses: duplocloud/actions/update-image@main
         with:
           type: service
           name: ${{ inputs.service_name }}
