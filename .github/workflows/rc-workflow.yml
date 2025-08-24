@@ -148,6 +148,8 @@ jobs:
           push: true
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.rc-version.outputs.version }}
           platforms: linux/amd64,linux/arm64
+          cache-from: 'type=gha'
+          cache-to: 'type=gha,mode=max'
           
       # TAG THE RELEASE CANDIDATE
       - name: Tag the release candidate
