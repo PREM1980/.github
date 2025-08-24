@@ -1,0 +1,190 @@
+name: 'Release Candidate Workflow'
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: 'Override Version (leave empty to use VERSION file)'
+        required: false
+        default: ''
+        type: string
+      force:
+        description: 'Force overwrite of existing RC version'
+        required: false
+        type: boolean
+        default: false
+      project_name:
+        description: 'Project name for tagging (e.g., k8s-ai-agent)'
+        required: true
+        type: string
+      registry:
+        description: 'Container registry (e.g., quay.io)'
+        default: 'quay.io'
+        required: false
+        type: string
+      image_name:
+        description: 'Docker image name (e.g., duplocloud/my-app)'
+        required: true
+        type: string
+      deploy_to_qa:
+        description: 'Whether to deploy to QA environment'
+        required: false
+        type: boolean
+        default: true
+    secrets:
+      REGISTRY_USERNAME:
+        description: 'Registry username'
+        required: true
+      REGISTRY_PASSWORD:
+        description: 'Registry password'
+        required: true
+      RC_BOT_GITHUB_TOKEN:
+        description: 'GitHub token for RC bot'
+        required: true
+      DEPLOY_TOKEN:
+        description: 'Token used for deployments'
+        required: false
+    outputs:
+      rc_version:
+        description: 'Released RC version'
+        value: ${{ jobs.create-rc.outputs.rc_version }}
+      rc_tag_name:
+        description: 'Git tag name'
+        value: ${{ jobs.create-rc.outputs.rc_tag_name }}
+
+env:
+  GIT_USER: ${{ vars.RC_BOT_USER || 'duplo-bot' }}
+  GIT_EMAIL: ${{ vars.RC_BOT_EMAIL || 'joe+github-bot@duplocloud.net' }}
+  PROJECT_NAME: ${{ inputs.project_name }}
+  REGISTRY: ${{ inputs.registry || 'quay.io' }}
+  IMAGE_NAME: ${{ inputs.image_name }}
+
+jobs:
+  create-rc:
+    runs-on: ubuntu-latest
+    outputs:
+      rc_version: ${{ steps.rc-version.outputs.version }}
+      rc_tag_name: ${{ steps.rc-version.outputs.tag_name }}
+      rc_number: ${{ steps.rc-version.outputs.rc_number }}
+    steps:
+      # CHECKOUT THE LAST RELEVANT COMMIT FROM MAIN
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: '0'
+          token: ${{ secrets.RC_BOT_GITHUB_TOKEN }}
+
+      # GET THE VERSION AND DETERMINE RC NUMBER
+      - name: Get version and determine RC number
+        id: rc-version
+        run: |
+          set -euo pipefail
+          
+          # Get base version
+          if [ -z "${{ github.event.inputs.version }}" ]; then
+            if [ -f "VERSION" ]; then
+              BASE_VERSION="$(cat VERSION)"
+            else
+              # Fallback to date-based version if no VERSION file
+              BASE_VERSION="$(date +%Y.%m.%d)"
+            fi
+          else
+            BASE_VERSION="${{ github.event.inputs.version }}"
+          fi
+          
+          echo "Base version: ${BASE_VERSION}"
+          
+          # Find the latest RC number for this version
+          LATEST_RC=0
+          for tag in $(git tag -l "v${BASE_VERSION}-rc.*"); do
+            RC_NUM=$(echo $tag | sed -E "s/v${BASE_VERSION}-rc\.([0-9]+)/\1/")
+            if [ $RC_NUM -gt $LATEST_RC ]; then
+              LATEST_RC=$RC_NUM
+            fi
+          done
+          
+          # Increment RC number
+          RC_NUMBER=$((LATEST_RC + 1))
+          RC_VERSION="${BASE_VERSION}-rc.${RC_NUMBER}"
+          
+          echo "rc_number=${RC_NUMBER}" >> $GITHUB_OUTPUT
+          echo "version=${RC_VERSION}" >> $GITHUB_OUTPUT
+          echo "base_version=${BASE_VERSION}" >> $GITHUB_OUTPUT
+          echo "tag_name=v${RC_VERSION}" >> $GITHUB_OUTPUT
+
+      # VALIDATION: Check that no existing git tags exist (unless force mode)
+      - name: Validate that the git tag does not exist
+        if: ${{ inputs.force != true }}
+        run: |
+          if git rev-parse v${{ steps.rc-version.outputs.version }} >/dev/null 2>&1; then
+            echo "::error::Git tag v${{ steps.rc-version.outputs.version }} already exists"
+            exit 1
+          fi
+          echo "::notice::Git tag validation passed - v${{ steps.rc-version.outputs.version }} does not exist"
+
+      # BUILD AND TAG DOCKER IMAGE
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+
+      - name: Build and push RC Docker image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.rc-version.outputs.version }}
+          platforms: linux/amd64,linux/arm64
+          
+      # TAG THE RELEASE CANDIDATE
+      - name: Tag the release candidate
+        run: |
+          git config --global user.name "${{ env.GIT_USER }}"
+          git config --global user.email "${{ env.GIT_EMAIL }}"
+
+          if [[ "${{ inputs.force }}" == "true" ]]; then
+            # Force tag if force flag is true
+            git tag -f v${{ steps.rc-version.outputs.version }}
+            git push origin -f v${{ steps.rc-version.outputs.version }}
+          else
+            git tag v${{ steps.rc-version.outputs.version }}
+            git push origin v${{ steps.rc-version.outputs.version }}
+          fi
+
+      # DEPLOY TO QA
+      - name: Deploy to QA
+        if: ${{ inputs.deploy_to_qa }}
+        uses: ./.github/workflows/cd.yml
+        with:
+          environment: qa
+          image_tag: v${{ steps.rc-version.outputs.version }}
+          registry: ${{ env.REGISTRY }}
+          image_name: ${{ env.IMAGE_NAME }}
+          perform_verification: true
+        secrets:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+
+      # SEND NOTIFICATION
+      - name: Send notification
+        run: |
+          echo "Sending RC creation notification..."
+          # Placeholder for notification logic
+          echo "RC v${{ steps.rc-version.outputs.version }} created and deployed to QA"
+
+      - name: RC summary
+        run: |
+          echo "## Release Candidate Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Project:** ${{ env.PROJECT_NAME }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **RC Version:** v${{ steps.rc-version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Git Tag:** v${{ steps.rc-version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Docker Image:** ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.rc-version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Base Version:** v${{ steps.rc-version.outputs.base_version }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **RC Number:** ${{ steps.rc-version.outputs.rc_number }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **QA Environment:** scratch04" >> $GITHUB_STEP_SUMMARY

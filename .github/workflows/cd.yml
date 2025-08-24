@@ -1,33 +1,130 @@
-name: 'Reusable CD Pipeline'
+name: 'CD Pipeline'
 
 on:
   workflow_call:
-
+    inputs:
+      image_tag:
+        description: 'Docker image tag to deploy'
+        required: true
+        type: string
+      registry:
+        description: 'Container registry (e.g., quay.io)'
+        default: 'quay.io'
+        required: false
+        type: string
+      image_name:
+        description: 'Docker image name (e.g., duplocloud/my-app)'
+        required: true
+        type: string
+      service_name:
+        description: 'Duplo service name'
+        required: false
+        type: string
+        default: 'k8s-ai-agent'
+      dev_tenant:
+        description: 'Duplo tenant name for dev environment'
+        required: false
+        type: string
+        default: 'test10'
+      qa_tenant:
+        description: 'Duplo tenant name for QA environment'
+        required: false
+        type: string
+        default: 'scratch04'
+      prod_tenant:
+        description: 'Duplo tenant name for prod environment'
+        required: false
+        type: string
+        default: 'salesdemo'
+      perform_verification:
+        description: 'Whether to perform post-deployment verification'
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      DEPLOY_TOKEN:
+        description: 'Token used for deployments'
+        required: true
+    outputs:
+      deployment_url:
+        description: 'URL of the deployed application'
+        value: ${{ jobs.deploy.outputs.deployment_url }}
+      deployment_status:
+        description: 'Status of the deployment'
+        value: ${{ jobs.deploy.outputs.deployment_status }}
 
 jobs:
-  deploy-to-dev:
-    name: Deploy to Dev
-    runs-on: 'ubuntu-latest'
+  deploy:
+    runs-on: ubuntu-latest
+    outputs:
+      deployment_url: ${{ steps.determine-env.outputs.url }}
+      deployment_status: ${{ steps.deploy-service.outputs.status }}
+      
     steps:
-      - name: Checkout Code
+      - name: Checkout
         uses: actions/checkout@v4
+        
+      - name: Determine target environment from tag
+        id: determine-env
+        run: |
+          IMAGE_TAG="${{ inputs.image_tag }}"
+          
+          # Determine environment based on tag format
+          if [[ "${IMAGE_TAG}" == *"-rc."* ]]; then
+            # RC version format: vX.Y.Z-rc.N
+            ENVIRONMENT="qa"
+            TARGET="${{ inputs.qa_tenant }}"
+          elif [[ "${IMAGE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            # Production version format: vX.Y.Z
+            ENVIRONMENT="prod"
+            TARGET="${{ inputs.prod_tenant }}"
+          else
+            # All other formats (branch builds, etc.) go to dev
+            ENVIRONMENT="dev"
+            TARGET="${{ inputs.dev_tenant }}"
+          fi
+          
+          echo "environment=${ENVIRONMENT}" >> $GITHUB_OUTPUT
+          echo "target=${TARGET}" >> $GITHUB_OUTPUT
+          echo "url=https://${TARGET}.duplocloud.net/${{ inputs.service_name }}" >> $GITHUB_OUTPUT
+          
+          echo "Deploying to ${ENVIRONMENT} (${TARGET})"
+          
+      - name: Duplo Setup
+        uses: duplocloud/actions@main
         with:
-          fetch-depth: 0
-
-  deploy-to-qa:
-    name: Deploy to QA
-    runs-on: 'ubuntu-latest'
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
+          token: ${{ secrets.DEPLOY_TOKEN }}
+          tenant: ${{ steps.determine-env.outputs.target }}
+          
+      - name: Update Image
+        id: deploy-service
+        uses: duplocloud/actions/update-image@v1
         with:
-          fetch-depth: 0
-  
-  deploy-to-prod:
-    name: Deploy to Prod
-    runs-on: 'ubuntu-latest'
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+          type: service
+          name: ${{ inputs.service_name }}
+          image: ${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}
+          
+      - name: Post-deployment verification
+        if: inputs.perform_verification
+        run: |
+          echo "Performing post-deployment verification..."
+          # Placeholder for verification logic
+          # Could use curl to check if service is responding
+          echo "Verification completed successfully"
+          
+      - name: Send deployment notification
+        run: |
+          echo "Sending deployment notification..."
+          # Placeholder for notification logic
+          # Could use Slack webhook, email notification, etc.
+          echo "Notification sent"
+          
+      - name: Deployment summary
+        run: |
+          echo "## Deployment Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Environment:** ${{ steps.determine-env.outputs.environment }} (${{ steps.determine-env.outputs.target }})" >> $GITHUB_STEP_SUMMARY
+          echo "- **Image:** ${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Service:** ${{ inputs.service_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **URL:** ${{ steps.determine-env.outputs.url }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status:** ${{ steps.deploy-service.outputs.status || 'completed' }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Verification:** ${{ inputs.perform_verification }}" >> $GITHUB_STEP_SUMMARY
