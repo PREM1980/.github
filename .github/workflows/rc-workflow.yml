@@ -185,6 +185,7 @@ jobs:
         with:
           service: k8s-qa
           image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.rc-version.outputs.version }}
+          DUPLO_TENANT: qa01
 
       # SEND NOTIFICATION
       - name: Send notification
