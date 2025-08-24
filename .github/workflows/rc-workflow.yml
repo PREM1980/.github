@@ -173,9 +173,10 @@ jobs:
           image_tag: v${{ steps.rc-version.outputs.version }}
           registry: ${{ env.REGISTRY }}
           image_name: ${{ env.IMAGE_NAME }}
-          perform_verification: true
         secrets:
+          DUPLO_TOKEN_TEST10: ${{ secrets.DUPLO_TOKEN_TEST10 }}
           DUPLO_TOKEN_SCRATCH04: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
+          DUPLO_TOKEN_SALESDEMO: ${{ secrets.DUPLO_TOKEN_SALESDEMO }}
 
       # SEND NOTIFICATION
       - name: Send notification
