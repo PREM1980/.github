@@ -116,7 +116,7 @@ jobs:
         uses: duplocloud/actions@main
         env:
           DUPLO_TOKEN: ${{ secrets[steps.set-token.outputs.token_var] || secrets.DEPLOY_TOKEN }}
-          DUPLO_HOST: ${{ vars.DUPLO_HOST }}
+          DUPLO_HOST: https://test10.duplocloud.net
           DUPLO_TENANT: ${{ steps.determine-env.outputs.target }}
         with:
           tenant: ${{ steps.determine-env.outputs.target }}
@@ -126,7 +126,7 @@ jobs:
         uses: duplocloud/actions/update-image@main
         env:
           DUPLO_TOKEN: ${{ secrets[steps.set-token.outputs.token_var] || secrets.DEPLOY_TOKEN }}
-          DUPLO_HOST: ${{ vars.DUPLO_HOST || 'portal.duplocloud.net' }}
+          DUPLO_HOST: https://test10.duplocloud.net
           DUPLO_TENANT: ${{ steps.determine-env.outputs.target }}
         with:
           type: service
