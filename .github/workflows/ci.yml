@@ -118,6 +118,8 @@ jobs:
       image_tags: ${{ steps.tags.outputs.tags }}
       image_version: ${{ steps.tags.outputs.version }}
       image_digest: ${{ steps.build.outputs.digest }}
+      deploy_tag: ${{ steps.tags.outputs.deploy_tag }}
+      commit: ${{ steps.tags.outputs.commit }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -170,6 +172,10 @@ jobs:
           echo "branch=${BRANCH_NAME}" >> $GITHUB_OUTPUT
           echo "version=${VERSION}" >> $GITHUB_OUTPUT
           echo "commit=${SHORT_SHA}" >> $GITHUB_OUTPUT
+          
+          # Extract just the tag portion (after the colon) from the first tag
+          DEPLOY_TAG=$(echo "${DOCKER_TAGS}" | cut -d':' -f2)
+          echo "deploy_tag=${DEPLOY_TAG}" >> $GITHUB_OUTPUT
           
           echo "Docker tag(s): ${DOCKER_TAGS}"
           echo "Version: ${VERSION}"
