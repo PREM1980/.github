@@ -59,10 +59,6 @@ jobs:
     outputs:
       deployment_url: ${{ steps.determine-env.outputs.url }}
       deployment_status: ${{ steps.deploy-service.outputs.status }}
-    env:
-      DUPLO_TOKEN_test10: ${{ secrets.DUPLO_TOKEN_test10 }}
-      DUPLO_TOKEN_scratch04: ${{ secrets.DUPLO_TOKEN_scratch04 }}
-      DUPLO_TOKEN_salesdemo: ${{ secrets.DUPLO_TOKEN_salesdemo }}
       
     steps:
       - name: Checkout
@@ -99,11 +95,11 @@ jobs:
         id: set-token
         run: |
           if [[ "${{ steps.determine-env.outputs.environment }}" == "dev" ]]; then
-            echo "token_var=DUPLO_TOKEN_${{ inputs.dev_tenant }}" >> $GITHUB_OUTPUT
+            echo "token_var=DUPLO_TOKEN_$(echo "${{ inputs.dev_tenant }}" | tr '[:lower:]' '[:upper:]')" >> $GITHUB_OUTPUT
           elif [[ "${{ steps.determine-env.outputs.environment }}" == "qa" ]]; then
-            echo "token_var=DUPLO_TOKEN_${{ inputs.qa_tenant }}" >> $GITHUB_OUTPUT
+            echo "token_var=DUPLO_TOKEN_$(echo "${{ inputs.qa_tenant }}" | tr '[:lower:]' '[:upper:]')" >> $GITHUB_OUTPUT
           elif [[ "${{ steps.determine-env.outputs.environment }}" == "prod" ]]; then
-            echo "token_var=DUPLO_TOKEN_${{ inputs.prod_tenant }}" >> $GITHUB_OUTPUT
+            echo "token_var=DUPLO_TOKEN_$(echo "${{ inputs.prod_tenant }}" | tr '[:lower:]' '[:upper:]')" >> $GITHUB_OUTPUT
           else
             echo "token_var=DUPLO_TOKEN_DEFAULT" >> $GITHUB_OUTPUT
           fi
@@ -113,7 +109,7 @@ jobs:
         uses: duplocloud/actions@main
         env:
           DUPLO_TOKEN: ${{ secrets[steps.set-token.outputs.token_var] || secrets.DEPLOY_TOKEN }}
-          DUPLO_HOST: ${{ vars.DUPLO_HOST || 'portal.duplocloud.net' }}
+          DUPLO_HOST: ${{ vars.DUPLO_HOST }}
           DUPLO_TENANT: ${{ steps.determine-env.outputs.target }}
         with:
           tenant: ${{ steps.determine-env.outputs.target }}
