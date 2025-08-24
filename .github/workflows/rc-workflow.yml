@@ -167,16 +167,14 @@ jobs:
       # DEPLOY TO QA
       - name: Deploy to QA
         if: ${{ inputs.deploy_to_qa }}
-        uses: ./.github/workflows/cd.yml
+        uses: duplocloud/github-actions@main
+        env:
+          DUPLO_TOKEN: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
+          DUPLO_HOST: https://scratch04.duplocloud.net
+          DUPLO_TENANT: qa
         with:
-          environment: qa
-          image_tag: v${{ steps.rc-version.outputs.version }}
-          registry: ${{ env.REGISTRY }}
-          image_name: ${{ env.IMAGE_NAME }}
-        secrets:
-          DUPLO_TOKEN_TEST10: ${{ secrets.DUPLO_TOKEN_TEST10 }}
-          DUPLO_TOKEN_SCRATCH04: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
-          DUPLO_TOKEN_SALESDEMO: ${{ secrets.DUPLO_TOKEN_SALESDEMO }}
+          service: k8s-dev
+          image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.rc-version.outputs.version }}
 
       # SEND NOTIFICATION
       - name: Send notification
