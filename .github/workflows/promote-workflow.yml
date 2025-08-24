@@ -210,18 +210,26 @@ jobs:
           prerelease: false
           token: ${{ secrets.RELEASE_BOT_GITHUB_TOKEN }}
 
-      # DEPLOY TO PRODUCTION
-      - name: Deploy to Production
-        if: ${{ inputs.deploy_to_prod }}
-        uses: ./.github/workflows/cd.yml
+      - name: Duplo Setup
+        uses: duplocloud/actions@main
+        env:
+          DUPLO_TOKEN: ${{ secrets.DUPLO_TOKEN_SALESDEMO }}
+          DUPLO_HOST: ${{ env.DUPLO_HOST }}
+          DUPLO_TENANT: ${{ env.DUPLO_TENANT }}
         with:
-          environment: prod
-          image_tag: v${{ steps.release-version.outputs.version }}
-          registry: ${{ env.REGISTRY }}
-          image_name: ${{ env.IMAGE_NAME }}
-          perform_verification: true
-        secrets:
-          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          tenant: ${{ env.DUPLO_TENANT }}
+          
+      - name: Update Image
+        id: deploy-service
+        uses: duplocloud/actions/update-image@main
+        env:
+          DUPLO_TOKEN: ${{ secrets.DUPLO_TOKEN_SALESDEMO }}
+          DUPLO_HOST: ${{ env.DUPLO_HOST }}
+          DUPLO_TENANT: ai-demo
+        with:
+          type: service
+          name: k8s-dev
+          image: ${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}
 
       # BUMP VERSION FILE FOR NEXT CYCLE
       - name: Version bump

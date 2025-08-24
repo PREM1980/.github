@@ -180,7 +180,7 @@ jobs:
         env:
           DUPLO_TOKEN: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
           DUPLO_HOST: https://scratch04.duplocloud.net
-          DUPLO_TENANT: qa01
+          DUPLO_TENANT: ai-suite
         with:
           type: service
           name: k8s-qa
