@@ -174,8 +174,13 @@ jobs:
           echo "commit=${SHORT_SHA}" >> $GITHUB_OUTPUT
           
           # Extract just the tag portion (after the colon) from the first tag
-          DEPLOY_TAG=$(echo "${DOCKER_TAGS}" | cut -d':' -f2)
+          # Using awk for more robust parsing - get everything after the last colon
+          DEPLOY_TAG=$(echo "${DOCKER_TAGS}" | awk -F ':' '{print $NF}')
           echo "deploy_tag=${DEPLOY_TAG}" >> $GITHUB_OUTPUT
+          
+          # Debug output
+          echo "Debug - DOCKER_TAGS: ${DOCKER_TAGS}"
+          echo "Debug - DEPLOY_TAG extracted: ${DEPLOY_TAG}"
           
           echo "Docker tag(s): ${DOCKER_TAGS}"
           echo "Version: ${VERSION}"
