@@ -173,12 +173,13 @@ jobs:
 
       # DEPLOY TO QA
       - name: Deploy to QA
-        if: ${{ inputs.deploy_to_qa }}
+        # if: ${{ inputs.deploy_to_qa }}
         uses: duplocloud/actions/update-image@main
         env:
           DUPLO_TOKEN: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
           DUPLO_HOST: https://scratch04.duplocloud.net
           DUPLO_TENANT: qa01
+          NAME: k8s-qa
         with:
           service: k8s-qa
           image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.rc-version.outputs.version }}
