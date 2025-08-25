@@ -13,10 +13,6 @@ on:
         required: false
         type: string
         default: 'false'
-      project_name:
-        description: 'Project name for tagging (e.g., k8s-ai-agent)'
-        required: true
-        type: string
       registry:
         description: 'Container registry (e.g., quay.io)'
         default: 'quay.io'
@@ -71,7 +67,6 @@ on:
 env:
   GIT_USER: ${{ vars.RC_BOT_USER || 'duplo-bot' }}
   GIT_EMAIL: ${{ vars.RC_BOT_EMAIL || 'joe+github-bot@duplocloud.net' }}
-  PROJECT_NAME: ${{ inputs.project_name }}
   REGISTRY: ${{ inputs.registry || 'quay.io' }}
   IMAGE_NAME: ${{ inputs.image_name }}
 
@@ -199,7 +194,6 @@ jobs:
       - name: RC summary
         run: |
           echo "## Release Candidate Summary" >> $GITHUB_STEP_SUMMARY
-          echo "- **Project:** ${{ env.PROJECT_NAME }}" >> $GITHUB_STEP_SUMMARY
           echo "- **RC Version:** v${{ steps.rc-version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Git Tag:** v${{ steps.rc-version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Docker Image:** ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.rc-version.outputs.version }}" >> $GITHUB_STEP_SUMMARY

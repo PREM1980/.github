@@ -7,10 +7,6 @@ on:
         description: 'RC version to promote (e.g., 1.2.3-rc.1 without v prefix)'
         required: true
         type: string
-      project_name:
-        description: 'Project name for tagging (e.g., k8s-ai-agent)'
-        required: true
-        type: string
       registry:
         description: 'Container registry (e.g., quay.io)'
         default: 'quay.io'
@@ -76,7 +72,6 @@ on:
 env:
   GIT_USER: ${{ vars.RELEASE_BOT_USER || 'duplo-bot' }}
   GIT_EMAIL: ${{ vars.RELEASE_BOT_EMAIL || 'joe+github-bot@duplocloud.net' }}
-  PROJECT_NAME: ${{ inputs.project_name }}
   REGISTRY: ${{ inputs.registry || 'quay.io' }}
   IMAGE_NAME: ${{ inputs.image_name }}
 
@@ -208,7 +203,7 @@ jobs:
           else
             echo "## Initial Release" >> release_notes.md
             echo "" >> release_notes.md
-            echo "First release of ${PROJECT_NAME}" >> release_notes.md
+            echo "First release" >> release_notes.md
           fi
           
           # Add Docker image info
@@ -223,7 +218,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.release-version.outputs.version }}
-          name: ${{ env.PROJECT_NAME }} v${{ steps.release-version.outputs.version }}
+          name: ${GITHUB_REPOSITORY##*/} v${{ steps.release-version.outputs.version }}
           body_path: release_notes.md
           draft: false
           prerelease: false
@@ -271,7 +266,7 @@ jobs:
             
             # Commit the change
             git add VERSION
-            git commit -m "[${{ env.PROJECT_NAME }}] version bump to $next_ver [skip ci]"
+            git commit -m "version bump to $next_ver [skip ci]"
             git push origin HEAD:main
             
             echo "Version bumped from $current to $next_ver"
@@ -289,7 +284,6 @@ jobs:
       - name: Promotion summary
         run: |
           echo "## Promotion Summary" >> $GITHUB_STEP_SUMMARY
-          echo "- **Project:** ${{ env.PROJECT_NAME }}" >> $GITHUB_STEP_SUMMARY
           echo "- **From RC:** v${{ steps.release-version.outputs.rc_version }}" >> $GITHUB_STEP_SUMMARY
           echo "- **To Production:** v${{ steps.release-version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Git Tag:** v${{ steps.release-version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
