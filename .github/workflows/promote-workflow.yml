@@ -25,6 +25,11 @@ on:
         required: false
         type: string
         default: 'k8s'
+      service_name:
+        description: 'Explicit service name to use (overrides agent_name + environment convention)'
+        required: false
+        type: string
+        default: ''
       deploy_to_prod:
         description: 'Whether to deploy to production environment'
         required: false
@@ -302,6 +307,7 @@ jobs:
       registry: ${{ inputs.registry }}
       image_name: ${{ inputs.image_name }}
       agent_name: ${{ inputs.agent_name }}
+      service_name: ${{ inputs.service_name }}
       environment: prod
       portal: salesdemo
       tenant: ai-suite

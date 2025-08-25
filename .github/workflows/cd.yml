@@ -21,6 +21,16 @@ on:
         required: false
         type: string
         default: 'k8s'
+      type:
+        description: 'Type of deployment (service or cronjob)'
+        required: false
+        type: string
+        default: 'service'
+      service_name:
+        description: 'Explicit service name to use (overrides agent_name + environment convention)'
+        required: false
+        type: string
+        default: ''
 
       environment:
         description: 'Target environment (dev, qa, prod)'
@@ -90,7 +100,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       deployment_url: ${{ steps.determine-env.outputs.url }}
-      deployment_status: ${{ steps.deploy-service.outputs.status }}
+      deployment_status: ${{ (inputs.type == 'service' && steps.deploy-service.outputs.status) || (inputs.type == 'cronjob' && steps.deploy-cronjob.outputs.status) }}
 
       
     steps:
@@ -128,8 +138,14 @@ jobs:
             fi
           fi
           
-          # Construct service name from agent_name and environment
-          SERVICE_NAME="${{ inputs.agent_name }}-${ENVIRONMENT}"
+          # Determine service name based on inputs
+          if [[ -n "${{ inputs.service_name }}" ]]; then
+            # Use explicitly provided service_name
+            SERVICE_NAME="${{ inputs.service_name }}"
+          else
+            # Fall back to constructing service name from agent_name and environment
+            SERVICE_NAME="${{ inputs.agent_name }}-${ENVIRONMENT}"
+          fi
           
           echo "environment=${ENVIRONMENT}" >> $GITHUB_OUTPUT
           echo "portal=${PORTAL}" >> $GITHUB_OUTPUT
@@ -138,6 +154,7 @@ jobs:
           echo "url=https://${PORTAL}.duplocloud.net/${SERVICE_NAME}" >> $GITHUB_OUTPUT
           
           echo "Deploying to ${ENVIRONMENT} (${TENANT}) on ${PORTAL} portal"
+          echo "Target service/cronjob name: ${SERVICE_NAME}"
           
       # Set environment variables directly
       - name: Set environment variables
@@ -187,8 +204,9 @@ jobs:
         with:
           tenant: ${{ env.DUPLO_TENANT }}
           
-      - name: Update Image
+      - name: Update Service Image
         id: deploy-service
+        if: inputs.type == 'service'
         uses: duplocloud/actions/update-image@main
         env:
           DUPLO_TOKEN: >
@@ -203,6 +221,23 @@ jobs:
           type: service
           name: ${{ steps.determine-env.outputs.service_name }}
           image: ${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}
+          
+      - name: Update CronJob Image
+        id: deploy-cronjob
+        if: inputs.type == 'cronjob'
+        uses: duplocloud/actions/update-cronjob@main
+        env:
+          DUPLO_TOKEN: >
+            ${{  
+              steps.determine-env.outputs.environment == 'dev' && secrets.DUPLO_TOKEN_TEST10 ||
+              steps.determine-env.outputs.environment == 'qa' && secrets.DUPLO_TOKEN_SCRATCH04 ||
+              secrets.DUPLO_TOKEN_SALESDEMO
+            }}
+          DUPLO_HOST: ${{ env.DUPLO_HOST }}
+          DUPLO_TENANT: ${{ env.DUPLO_TENANT }}
+        with:
+          cronjob: ${{ steps.determine-env.outputs.service_name }}
+          image: ${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}
 
       - name: Deployment summary
         run: |
@@ -211,9 +246,10 @@ jobs:
           echo "- **Portal:** ${{ steps.determine-env.outputs.portal }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Tenant:** ${{ steps.determine-env.outputs.tenant }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Image:** ${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Service:** ${{ steps.determine-env.outputs.service_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Name:** ${{ steps.determine-env.outputs.service_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Type:** ${{ inputs.type }}" >> $GITHUB_STEP_SUMMARY
           echo "- **URL:** ${{ steps.determine-env.outputs.url }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Status:** ${{ steps.deploy-service.outputs.status || 'completed' }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status:** ${{ (inputs.type == 'service' && steps.deploy-service.outputs.status) || (inputs.type == 'cronjob' && steps.deploy-cronjob.outputs.status) || 'completed' }}" >> $GITHUB_STEP_SUMMARY
 
   test:
     runs-on: ubuntu-latest
