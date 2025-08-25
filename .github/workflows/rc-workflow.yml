@@ -11,8 +11,8 @@ on:
       force:
         description: 'Force overwrite of existing RC version'
         required: false
-        type: boolean
-        default: false
+        type: string
+        default: 'false'
       project_name:
         description: 'Project name for tagging (e.g., k8s-ai-agent)'
         required: true
@@ -26,11 +26,16 @@ on:
         description: 'Docker image name (e.g., duplocloud/my-app)'
         required: true
         type: string
+      agent_name:
+        description: 'Agent name for service naming (e.g., k8s)'
+        required: false
+        type: string
+        default: 'k8s'
       deploy_to_qa:
         description: 'Whether to deploy to QA environment'
         required: false
-        type: boolean
-        default: true
+        type: string
+        default: 'true'
     secrets:
       REGISTRY_USERNAME:
         description: 'Registry username'
@@ -166,25 +171,18 @@ jobs:
             git push origin v${{ steps.rc-version.outputs.version }}
           fi
 
-      - name: Duplo Setup
-        uses: duplocloud/actions@main
-        env:
-          DUPLO_TOKEN: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
-          DUPLO_HOST: https://scratch04.duplocloud.net
-          DUPLO_TENANT: qa01
-
-      # DEPLOY TO QA
-      - name: Deploy to QA
-        # if: ${{ inputs.deploy_to_qa }}
-        uses: duplocloud/actions/update-image@main
-        env:
-          DUPLO_TOKEN: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
-          DUPLO_HOST: https://scratch04.duplocloud.net
-          DUPLO_TENANT: ai-suite
-        with:
-          type: service
-          name: k8s-qa
-          image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.rc-version.outputs.version }}
+      # Flag for deployment - used by deploy job
+      - name: Set deploy flag
+        if: ${{ inputs.deploy_to_qa }}
+        run: |
+          echo "DEPLOY_TO_QA=true" >> $GITHUB_ENV
+          echo "Will request deployment to QA"
+          
+      - name: Skip deployment
+        if: ${{ !inputs.deploy_to_qa }}
+        run: |
+          echo "DEPLOY_TO_QA=false" >> $GITHUB_ENV
+          echo "Deployment to QA skipped as requested"
 
       # SEND NOTIFICATION
       - name: Send notification
@@ -203,3 +201,21 @@ jobs:
           echo "- **Base Version:** v${{ steps.rc-version.outputs.base_version }}" >> $GITHUB_STEP_SUMMARY
           echo "- **RC Number:** ${{ steps.rc-version.outputs.rc_number }}" >> $GITHUB_STEP_SUMMARY
           echo "- **QA Environment:** scratch04" >> $GITHUB_STEP_SUMMARY
+
+  # Deployment job that calls the cd.yml workflow
+  deploy-to-qa:
+    needs: create-rc
+    if: ${{ needs.create-rc.outputs.rc_version != '' }}
+    uses: ./.github/workflows/cd.yml
+    with:
+      image_tag: v${{ needs.create-rc.outputs.rc_version }}
+      registry: ${{ inputs.registry }}
+      image_name: ${{ inputs.image_name }}
+      agent_name: ${{ inputs.agent_name }}
+      environment: qa
+      portal: scratch04
+      tenant: qa01
+    secrets:
+      DUPLO_TOKEN_TEST10: ${{ secrets.DUPLO_TOKEN_TEST10 }}
+      DUPLO_TOKEN_SCRATCH04: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
+      DUPLO_TOKEN_SALESDEMO: ${{ secrets.DUPLO_TOKEN_SALESDEMO }}

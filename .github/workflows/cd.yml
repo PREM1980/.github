@@ -16,41 +16,57 @@ on:
         description: 'Docker image name (e.g., duplocloud/my-app)'
         required: true
         type: string
-      service_name:
-        description: 'Duplo service name'
+      agent_name:
+        description: 'Agent name for service naming (e.g., k8s)'
         required: false
         type: string
-        default: 'k8s-dev'
+        default: 'k8s'
+
+      environment:
+        description: 'Target environment (dev, qa, prod)'
+        required: false
+        type: string
+        default: ''
+      portal:
+        description: 'Duplo portal name (e.g., test10, scratch04, salesdemo)'
+        required: false
+        type: string
+        default: ''
+      tenant:
+        description: 'Tenant name within portal'
+        required: false
+        type: string
+        default: ''
       dev_portal:
-        description: 'Duplo portal name for dev environment'
+        description: 'Duplo portal name for dev environment (fallback)'
         required: false
         type: string
         default: 'test10'
       qa_portal:
-        description: 'Duplo portal name for QA environment'
+        description: 'Duplo portal name for QA environment (fallback)'
         required: false
         type: string
         default: 'scratch04'
       prod_portal:
-        description: 'Duplo portal name for prod environment'
+        description: 'Duplo portal name for prod environment (fallback)'
         required: false
         type: string
         default: 'salesdemo'
       dev_tenant:
-        description: 'Tenant name within dev portal'
+        description: 'Tenant name within dev portal (fallback)'
         required: false
         type: string
         default: 'dev01'
       qa_tenant:
-        description: 'Tenant name within qa portal'
+        description: 'Tenant name within qa portal (fallback)'
         required: false
         type: string
-        default: 'qa'
+        default: 'qa01'
       prod_tenant:
-        description: 'Tenant name within prod portal'
+        description: 'Tenant name within prod portal (fallback)'
         required: false
         type: string
-        default: 'ai-prod'
+        default: 'ai-suite'
     secrets:
       DUPLO_TOKEN_TEST10:
         description: 'Token for dev environment (test10)'
@@ -81,35 +97,47 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         
-      - name: Determine target environment from tag
+      - name: Determine target environment
         id: determine-env
         run: |
-          IMAGE_TAG="${{ inputs.image_tag }}"
-          
-          # Determine environment based on tag format
-          if [[ "${IMAGE_TAG}" == *"-rc.*" ]]; then
-            # RC version format: vX.Y.Z-rc.N
-            ENVIRONMENT="qa"
-            PORTAL="${{ inputs.qa_portal }}"
-            TENANT="${{ inputs.qa_tenant }}"
-          elif [[ "${IMAGE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            # Production version format: vX.Y.Z
-            ENVIRONMENT="prod"
-            PORTAL="${{ inputs.prod_portal }}"
-            TENANT="${{ inputs.prod_tenant }}"
+          # Use explicit environment/portal/tenant if provided, otherwise detect from tag
+          if [[ -n "${{ inputs.environment }}" && -n "${{ inputs.portal }}" && -n "${{ inputs.tenant }}" ]]; then
+            # Use explicitly provided values
+            ENVIRONMENT="${{ inputs.environment }}"
+            PORTAL="${{ inputs.portal }}"
+            TENANT="${{ inputs.tenant }}"
           else
-            # All other formats (branch builds, etc.) go to dev
-            ENVIRONMENT="dev"
-            PORTAL="${{ inputs.dev_portal }}"
-            TENANT="${{ inputs.dev_tenant }}"
+            # Fall back to determining from image tag
+            IMAGE_TAG="${{ inputs.image_tag }}"
+            
+            if [[ "${IMAGE_TAG}" == *"-rc.*" ]]; then
+              # RC version format: vX.Y.Z-rc.N
+              ENVIRONMENT="qa"
+              PORTAL="${{ inputs.qa_portal }}"
+              TENANT="${{ inputs.qa_tenant }}"
+            elif [[ "${IMAGE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              # Production version format: vX.Y.Z
+              ENVIRONMENT="prod"
+              PORTAL="${{ inputs.prod_portal }}"
+              TENANT="${{ inputs.prod_tenant }}"
+            else
+              # All other formats (branch builds, etc.) go to dev
+              ENVIRONMENT="dev"
+              PORTAL="${{ inputs.dev_portal }}"
+              TENANT="${{ inputs.dev_tenant }}"
+            fi
           fi
+          
+          # Construct service name from agent_name and environment
+          SERVICE_NAME="${{ inputs.agent_name }}-${ENVIRONMENT}"
           
           echo "environment=${ENVIRONMENT}" >> $GITHUB_OUTPUT
           echo "portal=${PORTAL}" >> $GITHUB_OUTPUT
           echo "tenant=${TENANT}" >> $GITHUB_OUTPUT
-          echo "url=https://${PORTAL}.duplocloud.net/${{ inputs.service_name }}" >> $GITHUB_OUTPUT
+          echo "service_name=${SERVICE_NAME}" >> $GITHUB_OUTPUT
+          echo "url=https://${PORTAL}.duplocloud.net/${SERVICE_NAME}" >> $GITHUB_OUTPUT
           
-          echo "Deploying to ${ENVIRONMENT} (${TENANT})"
+          echo "Deploying to ${ENVIRONMENT} (${TENANT}) on ${PORTAL} portal"
           
       # Set environment variables directly
       - name: Set environment variables
@@ -173,7 +201,7 @@ jobs:
           DUPLO_TENANT: ${{ env.DUPLO_TENANT }}
         with:
           type: service
-          name: ${{ inputs.service_name }}
+          name: ${{ steps.determine-env.outputs.service_name }}
           image: ${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}
 
       - name: Deployment summary
@@ -183,12 +211,13 @@ jobs:
           echo "- **Portal:** ${{ steps.determine-env.outputs.portal }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Tenant:** ${{ steps.determine-env.outputs.tenant }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Image:** ${{ inputs.registry }}/${{ inputs.image_name }}:${{ inputs.image_tag }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Service:** ${{ inputs.service_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Service:** ${{ steps.determine-env.outputs.service_name }}" >> $GITHUB_STEP_SUMMARY
           echo "- **URL:** ${{ steps.determine-env.outputs.url }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Status:** ${{ steps.deploy-service.outputs.status || 'completed' }}" >> $GITHUB_STEP_SUMMARY
 
   test:
     runs-on: ubuntu-latest
+    needs: deploy
     steps:
       - name: Post-deployment verification
         run: |
@@ -199,6 +228,7 @@ jobs:
           
   notify:
     runs-on: ubuntu-latest
+    needs: test
     steps:
       - name: Send deployment notification
         run: |

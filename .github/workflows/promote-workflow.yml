@@ -20,16 +20,21 @@ on:
         description: 'Docker image name (e.g., duplocloud/my-app)'
         required: true
         type: string
+      agent_name:
+        description: 'Agent name for service naming (e.g., k8s)'
+        required: false
+        type: string
+        default: 'k8s'
       deploy_to_prod:
         description: 'Whether to deploy to production environment'
         required: false
-        type: boolean
-        default: true
+        type: string
+        default: 'true'
       force:
         description: 'Force overwrite of existing version'
         required: false
-        type: boolean
-        default: false
+        type: string
+        default: 'false'
     secrets:
       REGISTRY_USERNAME:
         description: 'Registry username'
@@ -219,26 +224,19 @@ jobs:
           prerelease: false
           token: ${{ secrets.RELEASE_BOT_GITHUB_TOKEN }}
 
-      - name: Duplo Setup
-        uses: duplocloud/actions@main
-        env:
-          DUPLO_TOKEN: ${{ secrets.DUPLO_TOKEN_SALESDEMO }}
-          DUPLO_HOST: https://salesdemo.duplocloud.net
-          DUPLO_TENANT: ai-suite
-        with:
-          tenant: ai-suite
+      # Flag for deployment - used by deploy job
+      - name: Set deploy flag
+        if: ${{ inputs.deploy_to_prod }}
+        run: |
+          echo "DEPLOY_TO_PROD=true" >> $GITHUB_ENV
+          echo "IMAGE_TAG=v${{ steps.release-version.outputs.version }}" >> $GITHUB_ENV
+          echo "Will request deployment to production"
           
-      - name: Update Image
-        id: deploy-service
-        uses: duplocloud/actions/update-image@main
-        env:
-          DUPLO_TOKEN: ${{ secrets.DUPLO_TOKEN_SALESDEMO }}
-          DUPLO_HOST: https://salesdemo.duplocloud.net
-          DUPLO_TENANT: ai-suite
-        with:
-          type: service
-          name: k8s-dev
-          image: ${{ inputs.registry }}/${{ inputs.image_name }}:v${{ steps.release-version.outputs.version }}
+      - name: Skip deployment
+        if: ${{ !inputs.deploy_to_prod }}
+        run: |
+          echo "DEPLOY_TO_PROD=false" >> $GITHUB_ENV
+          echo "Deployment to production skipped as requested"
 
       # BUMP VERSION FILE FOR NEXT CYCLE
       - name: Version bump
@@ -293,3 +291,22 @@ jobs:
           echo "- **Docker Image:** ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.release-version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Release:** [View Release](${{ steps.create-release.outputs.html_url }})" >> $GITHUB_STEP_SUMMARY
           echo "- **Production Environment:** salesdemo" >> $GITHUB_STEP_SUMMARY
+
+  # Deployment job that calls the cd.yml workflow
+  deploy-to-prod:
+    needs: promote
+    if: ${{ needs.promote.outputs.version != '' }}
+    uses: ./.github/workflows/cd.yml
+    with:
+      image_tag: v${{ needs.promote.outputs.version }}
+      registry: ${{ inputs.registry }}
+      image_name: ${{ inputs.image_name }}
+      agent_name: ${{ inputs.agent_name }}
+      environment: prod
+      portal: salesdemo
+      tenant: ai-suite
+    secrets:
+      DUPLO_TOKEN_TEST10: ${{ secrets.DUPLO_TOKEN_TEST10 }}
+      DUPLO_TOKEN_SCRATCH04: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
+      DUPLO_TOKEN_SALESDEMO: ${{ secrets.DUPLO_TOKEN_SALESDEMO }}
+      
