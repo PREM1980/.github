@@ -66,7 +66,7 @@ on:
         description: 'Tenant name within dev portal (fallback)'
         required: false
         type: string
-        default: 'dev01'
+        default: 'ai'
       qa_tenant:
         description: 'Tenant name within qa portal (fallback)'
         required: false
