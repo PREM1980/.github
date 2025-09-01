@@ -226,7 +226,7 @@ jobs:
       type: ${{ inputs.type }}
       environment: qa
       portal: scratch04
-      tenant: qa01
+      tenant: ai-suite
     secrets:
       DUPLO_TOKEN_TEST10: ${{ secrets.DUPLO_TOKEN_TEST10 }}
       DUPLO_TOKEN_SCRATCH04: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
