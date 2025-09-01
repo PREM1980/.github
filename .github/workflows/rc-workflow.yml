@@ -22,11 +22,21 @@ on:
         description: 'Docker image name (e.g., duplocloud/my-app)'
         required: true
         type: string
+      platforms:
+        description: 'Target platforms for multi-arch builds'
+        default: 'linux/amd64,linux/arm64'
+        required: false
+        type: string
       agent_name:
         description: 'Agent name for service naming (e.g., k8s)'
         required: false
         type: string
         default: 'k8s'
+      type:
+        description: 'Type of deployment (service or cronjob)'
+        required: false
+        type: string
+        default: 'service'
       service_name:
         description: 'Explicit service name to use (overrides agent_name + environment convention)'
         required: false
@@ -69,6 +79,7 @@ env:
   GIT_EMAIL: ${{ vars.RC_BOT_EMAIL || 'joe+github-bot@duplocloud.net' }}
   REGISTRY: ${{ inputs.registry || 'quay.io' }}
   IMAGE_NAME: ${{ inputs.image_name }}
+  PLATFORMS: ${{ inputs.platforms || 'linux/amd64,linux/arm64' }}
 
 jobs:
   create-rc:
@@ -152,7 +163,7 @@ jobs:
           context: .
           push: true
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.rc-version.outputs.version }}
-          platforms: linux/amd64,linux/arm64
+          platforms: ${{ env.PLATFORMS }}
           cache-from: 'type=gha'
           cache-to: 'type=gha,mode=max'
           
@@ -212,6 +223,7 @@ jobs:
       image_name: ${{ inputs.image_name }}
       agent_name: ${{ inputs.agent_name }}
       service_name: ${{ inputs.service_name }}
+      type: ${{ inputs.type }}
       environment: qa
       portal: scratch04
       tenant: qa01
