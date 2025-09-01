@@ -32,6 +32,11 @@ on:
         required: false
         type: string
         default: 'k8s'
+      dockerfile_path:
+        description: 'Path to Dockerfile'
+        default: 'Dockerfile'
+        required: false
+        type: string
       type:
         description: 'Type of deployment (service or cronjob)'
         required: false
@@ -79,6 +84,7 @@ env:
   GIT_EMAIL: ${{ vars.RC_BOT_EMAIL || 'joe+github-bot@duplocloud.net' }}
   REGISTRY: ${{ inputs.registry || 'quay.io' }}
   IMAGE_NAME: ${{ inputs.image_name }}
+  DOCKERFILE_PATH: ${{ inputs.dockerfile_path || 'Dockerfile' }}
   PLATFORMS: ${{ inputs.platforms || 'linux/amd64,linux/arm64' }}
 
 jobs:
@@ -164,6 +170,7 @@ jobs:
           push: true
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.rc-version.outputs.version }}
           platforms: ${{ env.PLATFORMS }}
+          file: ${{ env.DOCKERFILE_PATH }}
           cache-from: 'type=gha'
           cache-to: 'type=gha,mode=max'
           
