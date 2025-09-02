@@ -31,6 +31,16 @@ on:
         required: false
         type: string
         default: 'true'
+      type:
+        description: 'Type of deployment (service or cronjob)'
+        required: false
+        type: string
+        default: 'service'
+      platforms:
+        description: 'Target platforms for multi-arch builds'
+        default: 'linux/amd64,linux/arm64'
+        required: false
+        type: string
       force:
         description: 'Force overwrite of existing version'
         required: false
