@@ -192,6 +192,13 @@ jobs:
           fi
 
       # CREATE GITHUB RELEASE
+      - name: Extract repo name
+        id: repo-name
+        run: |
+          REPO_NAME=${GITHUB_REPOSITORY##*/}
+          echo "name=$REPO_NAME" >> $GITHUB_OUTPUT
+          echo "Repository name: $REPO_NAME"
+          
       - name: Generate release notes
         id: release-notes
         run: |
@@ -228,7 +235,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.release-version.outputs.version }}
-          name: ${GITHUB_REPOSITORY##*/} v${{ steps.release-version.outputs.version }}
+          name: ${{ steps.repo-name.outputs.name }} v${{ steps.release-version.outputs.version }}
           body_path: release_notes.md
           draft: false
           prerelease: false
