@@ -176,7 +176,7 @@ jobs:
           # TODO: these build args are only applicable to duplo-ai-helpdesk
           build-args: |
             ${{ env.BUILD_ARGS != '' && env.BUILD_ARGS || '' }}
-            build_ref=${{ github.ref_name }} 
+            build_ref=${{ steps.tags.outputs.deploy_tag }}
             build_tag=${{ steps.rc-version.outputs.version }}
             build_sha=${{ github.sha }}
             build_image_tag=quay.io/duplocloud/${{ env.IMAGE_NAME }}:v${{ steps.rc-version.outputs.version }}
