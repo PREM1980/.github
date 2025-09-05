@@ -200,8 +200,8 @@ jobs:
           file: ${{ env.DOCKERFILE_PATH }}
           push: true
           tags: ${{ steps.tags.outputs.tags }}
-          cache-from: ${{ env.ENABLE_CACHE == 'true' && 'type=gha' || '' }}
-          cache-to: ${{ env.ENABLE_CACHE == 'true' && 'type=gha,mode=max' || '' }}
+          cache-from: ${{ env.ENABLE_CACHE == 'true' && 'type=gha,scope=${{ github.repository }}-${{ env.IMAGE_NAME }}' || '' }}
+          cache-to: ${{ env.ENABLE_CACHE == 'true' && 'type=gha,mode=max,scope=${{ github.repository }}-${{ env.IMAGE_NAME }}' || '' }}
           platforms: ${{ env.PLATFORMS }}
           build-args: |
             ${{ env.BUILD_ARGS != '' && env.BUILD_ARGS || '' }}

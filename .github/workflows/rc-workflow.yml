@@ -171,8 +171,8 @@ jobs:
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.rc-version.outputs.version }}
           platforms: ${{ env.PLATFORMS }}
           file: ${{ env.DOCKERFILE_PATH }}
-          cache-from: 'type=gha'
-          cache-to: 'type=gha,mode=max'
+          cache-from: 'type=gha,scope=${{ github.repository }}-${{ env.IMAGE_NAME }}'
+          cache-to: 'type=gha,mode=max,scope=${{ github.repository }}-${{ env.IMAGE_NAME }}'
           build-args: |
             ${{ env.BUILD_ARGS != '' && env.BUILD_ARGS || '' }}
             build_ref=${github_expr('github.ref_name')} # TODO: these build args are only applicable to duplo-ai-helpdesk 
