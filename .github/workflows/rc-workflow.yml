@@ -173,6 +173,12 @@ jobs:
           file: ${{ env.DOCKERFILE_PATH }}
           cache-from: 'type=gha'
           cache-to: 'type=gha,mode=max'
+          build-args: |
+            ${{ env.BUILD_ARGS != '' && env.BUILD_ARGS || '' }}
+            build_ref=${github_expr('github.ref_name')} # TODO: these build args are only applicable to duplo-ai-helpdesk 
+            build_tag=${github_expr('steps.tags.outputs.deploy_tag')}
+            build_sha=${github_expr('github.sha')}
+            build_image_tag=quay.io/duplocloud/${{ env.IMAGE_NAME }}:${github_expr('steps.tags.outputs.deploy_tag')}
           
       # TAG THE RELEASE CANDIDATE
       - name: Tag the release candidate
