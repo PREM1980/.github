@@ -203,12 +203,13 @@ jobs:
           cache-from: ${{ env.ENABLE_CACHE == 'true' && format('type=gha,scope={0}-{1}', github.repository, env.IMAGE_NAME) || '' }}
           cache-to: ${{ env.ENABLE_CACHE == 'true' && format('type=gha,mode=max,scope={0}-{1}', github.repository, env.IMAGE_NAME) || '' }}
           platforms: ${{ env.PLATFORMS }}
+          # TODO: these build args are only applicable to duplo-ai-helpdesk
           build-args: |
             ${{ env.BUILD_ARGS != '' && env.BUILD_ARGS || '' }}
-            build_ref=${github_expr('github.ref_name')} # TODO: these build args are only applicable to duplo-ai-helpdesk 
-            build_tag=${github_expr('steps.tags.outputs.deploy_tag')}
-            build_sha=${github_expr('github.sha')}
-            build_image_tag=quay.io/duplocloud/${{ env.IMAGE_NAME }}:${github_expr('steps.tags.outputs.deploy_tag')}
+            build_ref=${{ github.ref_name }} 
+            build_tag=${{ steps.tags.outputs.deploy_tag }}
+            build_sha=${{ github.sha }}
+            build_image_tag=quay.io/duplocloud/${{ env.IMAGE_NAME }}:${{ steps.tags.outputs.deploy_tag }}
 
       - name: Output build summary
         run: |
