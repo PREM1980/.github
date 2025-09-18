@@ -317,6 +317,7 @@ jobs:
       image_tag: v${{ needs.promote.outputs.version }}
       registry: ${{ inputs.registry }}
       image_name: ${{ inputs.image_name }}
+      type: ${{ inputs.type }}
       agent_name: ${{ inputs.agent_name }}
       service_name: ${{ inputs.service_name }}
       environment: prod
