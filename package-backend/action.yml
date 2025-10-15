@@ -1,0 +1,26 @@
+name: 'DuploCloud Internal - Build Backend'
+description: 'Builds a Duplo backend service'
+author: 'DuploCloud, Inc.'
+inputs:
+  target_config:
+    required: false
+    description: 'The configured .NET build target'
+    default: 'Debug'
+  package_name:
+    required: true
+    description: 'The base package name'
+runs:
+  using: 'composite'
+  steps:
+
+    # Archive and cache the build.
+    - name: Package backend service
+      run: scripts/package.sh ${{ inputs.package_name }} ${{ inputs.target_config }}
+      shell: bash
+      
+    - name: Upload backend service package
+      uses: actions/upload-artifact@v4
+      with:
+        name: package-${{ inputs.package_name }}
+        path: "dist/Duplo.ai.studio.zip"
+        retention-days: 1

@@ -1,0 +1,330 @@
+name: 'Promotion Workflow'
+
+on:
+  workflow_call:
+    inputs:
+      rc_version:
+        description: 'RC version to promote (e.g., 1.2.3-rc.1 without v prefix)'
+        required: true
+        type: string
+      registry:
+        description: 'Container registry (e.g., quay.io)'
+        default: 'quay.io'
+        required: false
+        type: string
+      image_name:
+        description: 'Docker image name (e.g., duplocloud/my-app)'
+        required: true
+        type: string
+      agent_name:
+        description: 'Agent name for service naming (e.g., k8s)'
+        required: false
+        type: string
+        default: 'k8s'
+      service_name:
+        description: 'Explicit service name to use (overrides agent_name + environment convention)'
+        required: false
+        type: string
+        default: ''
+      deploy_to_prod:
+        description: 'Whether to deploy to production environment'
+        required: false
+        type: string
+        default: 'true'
+      type:
+        description: 'Type of deployment (service or cronjob)'
+        required: false
+        type: string
+        default: 'service'
+      platforms:
+        description: 'Target platforms for multi-arch builds'
+        default: 'linux/amd64,linux/arm64'
+        required: false
+        type: string
+      force:
+        description: 'Force overwrite of existing version'
+        required: false
+        type: string
+        default: 'false'
+    secrets:
+      REGISTRY_USERNAME:
+        description: 'Registry username'
+        required: true
+      REGISTRY_PASSWORD:
+        description: 'Registry password'
+        required: true
+      RELEASE_BOT_GITHUB_TOKEN:
+        description: 'GitHub token for release bot'
+        required: true
+      DEPLOY_TOKEN:
+        description: 'Token used for deployments'
+        required: false
+      DUPLO_TOKEN_TEST10:
+        description: 'Token for dev environment (test10)'
+        required: true
+      DUPLO_TOKEN_SCRATCH04:
+        description: 'Token for QA environment (scratch04)'
+        required: true
+      DUPLO_TOKEN_SALESDEMO:
+        description: 'Token for prod environment (salesdemo)'
+        required: true
+    outputs:
+      release_version:
+        description: 'Released version'
+        value: ${{ jobs.promote.outputs.version }}
+      release_tag:
+        description: 'Git tag name'
+        value: ${{ jobs.promote.outputs.tag_name }}
+      release_url:
+        description: 'GitHub release URL'
+        value: ${{ jobs.promote.outputs.release_url }}
+
+env:
+  GIT_USER: ${{ vars.RELEASE_BOT_USER || 'duplo-bot' }}
+  GIT_EMAIL: ${{ vars.RELEASE_BOT_EMAIL || 'joe+github-bot@duplocloud.net' }}
+  REGISTRY: ${{ inputs.registry || 'quay.io' }}
+  IMAGE_NAME: ${{ inputs.image_name }}
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release-version.outputs.version }}
+      tag_name: ${{ steps.release-version.outputs.tag_name }}
+      release_url: ${{ steps.create-release.outputs.html_url }}
+    steps:
+      # CHECKOUT THE REPOSITORY
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: '0'
+          token: ${{ secrets.RELEASE_BOT_GITHUB_TOKEN }}
+
+      # VALIDATE RC VERSION AND EXTRACT PRODUCTION VERSION
+      - name: Validate RC version
+        id: release-version
+        run: |
+          set -euo pipefail
+          
+          RC_VERSION="${{ inputs.rc_version }}"
+          
+          # Validate that this is an RC version
+          if [[ ! $RC_VERSION =~ ^([0-9]+\.[0-9]+\.[0-9]+)-rc\.([0-9]+)$ ]]; then
+            echo "::error::Invalid RC version format: ${RC_VERSION}. Expected format: X.Y.Z-rc.N"
+            exit 1
+          fi
+          
+          # Extract the base version without RC suffix
+          BASE_VERSION="${BASH_REMATCH[1]}"
+          RC_NUMBER="${BASH_REMATCH[2]}"
+          
+          echo "rc_version=${RC_VERSION}" >> $GITHUB_OUTPUT
+          echo "version=${BASE_VERSION}" >> $GITHUB_OUTPUT
+          echo "tag_name=v${BASE_VERSION}" >> $GITHUB_OUTPUT
+          
+          echo "RC version: ${RC_VERSION}"
+          echo "Production version: ${BASE_VERSION}"
+          
+          # Check if RC tag exists
+          if ! git rev-parse v${RC_VERSION} >/dev/null 2>&1; then
+            echo "::error::RC tag v${RC_VERSION} does not exist"
+            exit 1
+          fi
+          
+          echo "RC tag v${RC_VERSION} found"
+
+      # VALIDATE PRODUCTION VERSION
+      - name: Validate production version
+        if: ${{ inputs.force != true }}
+        run: |
+          set -euo pipefail
+          
+          # Check if production tag exists
+          if git rev-parse v${{ steps.release-version.outputs.version }} >/dev/null 2>&1; then
+            echo "::error::Production tag v${{ steps.release-version.outputs.version }} already exists"
+            exit 1
+          fi
+          
+          echo "Production tag validation passed - v${{ steps.release-version.outputs.version }} does not exist"
+
+      # LOGIN TO CONTAINER REGISTRY
+      - name: Login to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+
+      # PULL RC IMAGE AND RE-TAG FOR PRODUCTION
+      - name: Re-tag RC image for production
+        run: |
+          set -euo pipefail
+          
+          RC_IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.release-version.outputs.rc_version }}"
+          PROD_IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.release-version.outputs.version }}"
+          
+          echo "Pulling RC image: ${RC_IMAGE}"
+          docker pull ${RC_IMAGE}
+          
+          echo "Tagging as production image: ${PROD_IMAGE}"
+          docker tag ${RC_IMAGE} ${PROD_IMAGE}
+          
+          echo "Pushing production image"
+          docker push ${PROD_IMAGE}
+          
+          echo "Also tagging as latest"
+          docker tag ${RC_IMAGE} ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+
+      # CREATE GIT TAG FOR PRODUCTION
+      - name: Create production git tag
+        run: |
+          git config --global user.name "${{ env.GIT_USER }}"
+          git config --global user.email "${{ env.GIT_EMAIL }}"
+          
+          if [[ "${{ inputs.force }}" == "true" ]]; then
+            # Force tag if force flag is true
+            git tag -f v${{ steps.release-version.outputs.version }}
+            git push origin -f v${{ steps.release-version.outputs.version }}
+          else
+            git tag v${{ steps.release-version.outputs.version }}
+            git push origin v${{ steps.release-version.outputs.version }}
+          fi
+
+      # CREATE GITHUB RELEASE
+      - name: Extract repo name
+        id: repo-name
+        run: |
+          REPO_NAME=${GITHUB_REPOSITORY##*/}
+          echo "name=$REPO_NAME" >> $GITHUB_OUTPUT
+          echo "Repository name: $REPO_NAME"
+          
+      - name: Generate release notes
+        id: release-notes
+        run: |
+          set -euo pipefail
+          
+          echo "## Release ${{ steps.release-version.outputs.version }}" > release_notes.md
+          echo "" >> release_notes.md
+          echo "Promoted from Release Candidate v${{ steps.release-version.outputs.rc_version }}" >> release_notes.md
+          echo "" >> release_notes.md
+          
+          # Get the previous production tag (not RC)
+          PREVIOUS_TAG=$(git describe --tags --abbrev=0 --match "v[0-9]*.[0-9]*.[0-9]*" HEAD^ 2>/dev/null || echo "")
+          
+          # Generate release notes
+          if [[ -n "${PREVIOUS_TAG}" ]]; then
+            echo "## Changes since ${PREVIOUS_TAG}" >> release_notes.md
+            echo "" >> release_notes.md
+            git log --oneline ${PREVIOUS_TAG}..HEAD --pretty=format:"- %s (%h)" >> release_notes.md
+          else
+            echo "## Initial Release" >> release_notes.md
+            echo "" >> release_notes.md
+            echo "First release" >> release_notes.md
+          fi
+          
+          # Add Docker image info
+          echo "" >> release_notes.md
+          echo "## Docker Image" >> release_notes.md
+          echo "- **Registry:** ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" >> release_notes.md
+          echo "- **Tag:** v${{ steps.release-version.outputs.version }}" >> release_notes.md
+          echo "- **Pull Command:** \`docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.release-version.outputs.version }}\`" >> release_notes.md
+
+      - name: Create GitHub Release
+        id: create-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.release-version.outputs.version }}
+          name: ${{ steps.repo-name.outputs.name }} v${{ steps.release-version.outputs.version }}
+          body_path: release_notes.md
+          draft: false
+          prerelease: false
+          token: ${{ secrets.RELEASE_BOT_GITHUB_TOKEN }}
+
+      # Flag for deployment - used by deploy job
+      - name: Set deploy flag
+        if: ${{ inputs.deploy_to_prod }}
+        run: |
+          echo "DEPLOY_TO_PROD=true" >> $GITHUB_ENV
+          echo "IMAGE_TAG=v${{ steps.release-version.outputs.version }}" >> $GITHUB_ENV
+          echo "Will request deployment to production"
+          
+      - name: Skip deployment
+        if: ${{ !inputs.deploy_to_prod }}
+        run: |
+          echo "DEPLOY_TO_PROD=false" >> $GITHUB_ENV
+          echo "Deployment to production skipped as requested"
+
+      # BUMP VERSION FILE FOR NEXT CYCLE
+      - name: Version bump
+        run: |
+          set -euo pipefail
+          
+          # Check if VERSION file exists
+          if [ ! -f "VERSION" ]; then
+            echo "::notice::No VERSION file found, creating one"
+            echo "${{ steps.release-version.outputs.version }}" > VERSION
+          fi
+          
+          # Read current version
+          current="$(cat VERSION)"
+          
+          # Parse semantic version
+          if [[ $current =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            major="${BASH_REMATCH[1]}"
+            minor="${BASH_REMATCH[2]}"
+            patch="${BASH_REMATCH[3]}"
+            
+            # Increment patch version
+            next_ver="${major}.${minor}.$((patch + 1))"
+            
+            # Update VERSION file
+            echo "$next_ver" > VERSION
+            
+            # Commit the change
+            git add VERSION
+            git commit -m "version bump to $next_ver [skip ci]"
+            git push origin HEAD:main
+            
+            echo "Version bumped from $current to $next_ver"
+          else
+            echo "::warning::Could not parse version as semantic version: $current"
+          fi
+
+      # SEND NOTIFICATION
+      - name: Send notification
+        run: |
+          echo "Sending promotion notification..."
+          # Placeholder for notification logic
+          echo "Version v${{ steps.release-version.outputs.version }} has been promoted to production"
+
+      - name: Promotion summary
+        run: |
+          echo "## Promotion Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **From RC:** v${{ steps.release-version.outputs.rc_version }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **To Production:** v${{ steps.release-version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Git Tag:** v${{ steps.release-version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Docker Image:** ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:v${{ steps.release-version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Release:** [View Release](${{ steps.create-release.outputs.html_url }})" >> $GITHUB_STEP_SUMMARY
+          echo "- **Production Environment:** salesdemo" >> $GITHUB_STEP_SUMMARY
+
+  # Deployment job that calls the cd.yml workflow
+  deploy-to-prod:
+    needs: promote
+    if: ${{ needs.promote.outputs.version != '' }}
+    uses: ./.github/workflows/cd.yml
+    with:
+      image_tag: v${{ needs.promote.outputs.version }}
+      registry: ${{ inputs.registry }}
+      image_name: ${{ inputs.image_name }}
+      type: ${{ inputs.type }}
+      agent_name: ${{ inputs.agent_name }}
+      service_name: ${{ inputs.service_name }}
+      environment: prod
+      portal: salesdemo
+      tenant: ai-suite
+    secrets:
+      DUPLO_TOKEN_TEST10: ${{ secrets.DUPLO_TOKEN_TEST10 }}
+      DUPLO_TOKEN_SCRATCH04: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
+      DUPLO_TOKEN_SALESDEMO: ${{ secrets.DUPLO_TOKEN_SALESDEMO }}
+      

@@ -1,0 +1,45 @@
+name: 'DuploCloud Internal - Build Backend'
+description: 'Builds a Duplo backend service'
+author: 'DuploCloud, Inc.'
+inputs:
+  target_config:
+    required: false
+    description: 'The configured .NET build target'
+    default: 'Debug'
+  target_project:
+    required: true
+    description: 'The project to build'
+  nuget_packages:
+    required: true
+    description: 'The folder where NuGet packages are managed'
+  package_name:
+    required: true
+    description: 'The base package name'
+
+runs:
+  using: 'composite'
+  steps:
+
+    # Setup build environment.
+    - name: Add msbuild to PATH
+      uses: microsoft/setup-msbuild@v2
+    - name: Setup NuGet
+      uses: NuGet/setup-nuget@v2
+
+    # Get dependencies and build the software.
+    - name: Load Cached NuGet Packages
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ inputs.nuget_packages }}
+        key: "${{ runner.os }}-nuget-${{ inputs.package_name }}-${{ hashFiles('**/*.csproj') }}"
+    - name: Restore NuGet Packages
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: powershell
+      run: nuget restore ${{ inputs.target_project }}
+    - name: Run dotnet restore
+      shell: powershell
+      run: msbuild ${{ inputs.target_project }} /p:Configuration=${{ inputs.target_config }} /t:Restore
+    - name: Build backend service
+      shell: powershell
+      run: msbuild ${{ inputs.target_project }} /p:Configuration=${{ inputs.target_config }}
