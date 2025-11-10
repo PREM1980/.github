@@ -327,4 +327,27 @@ jobs:
       DUPLO_TOKEN_TEST10: ${{ secrets.DUPLO_TOKEN_TEST10 }}
       DUPLO_TOKEN_SCRATCH04: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
       DUPLO_TOKEN_SALESDEMO: ${{ secrets.DUPLO_TOKEN_SALESDEMO }}
+
+  # calling the cd.yml again to handle deployment to sandbox.  
+  # setting portal, tenant
+  deploy-to-sandbox:
+    needs: promote
+    if: ${{ needs.promote.outputs.version != '' }}
+    uses: ./.github/workflows/cd.yml
+    with:
+      image_tag: v${{ needs.promote.outputs.version }}
+      registry: ${{ inputs.registry }}
+      image_name: ${{ inputs.image_name }}
+      type: ${{ inputs.type }}
+      agent_name: ${{ inputs.agent_name }}
+      service_name: ${{ inputs.service_name }}
+      environment: prod
+      portal: sandbox
+      tenant: ai
+    secrets:
+      DUPLO_TOKEN_TEST10: ${{ secrets.DUPLO_TOKEN_TEST10 }}
+      DUPLO_TOKEN_SCRATCH04: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
+      DUPLO_TOKEN_SALESDEMO: ${{ secrets.DUPLO_TOKEN_SALESDEMO }}
+      DUPLO_TOKEN_SANDBOX: ${{ secrets.DUPLO_TOKEN_SANDBOX }}
+      
       
