@@ -253,14 +253,14 @@ jobs:
 
       # Flag for deployment - used by deploy job
       - name: Set deploy flag
-        if: ${{ inputs.deploy_to_prod }}
+        if: ${{ inputs.deploy_to_prod == 'true' }}
         run: |
           echo "DEPLOY_TO_PROD=true" >> $GITHUB_ENV
           echo "IMAGE_TAG=v${{ steps.release-version.outputs.version }}" >> $GITHUB_ENV
           echo "Will request deployment to production"
           
       - name: Skip deployment
-        if: ${{ !inputs.deploy_to_prod }}
+        if: ${{ inputs.deploy_to_prod != 'true' }}
         run: |
           echo "DEPLOY_TO_PROD=false" >> $GITHUB_ENV
           echo "Deployment to production skipped as requested"
@@ -321,7 +321,7 @@ jobs:
   # Deployment job that calls the cd.yml workflow
   deploy-to-prod:
     needs: promote
-    if: ${{ inputs.deploy_to_prod }}
+    if: ${{ inputs.deploy_to_prod == 'true' }}
     uses: ./.github/workflows/cd.yml
     with:
       image_tag: v${{ needs.promote.outputs.version }}
@@ -343,7 +343,7 @@ jobs:
   # setting portal, tenant
   deploy-to-sandbox:
     needs: promote
-    if: ${{ inputs.deploy_to_prod }}
+    if: ${{ inputs.deploy_to_prod == 'true' }}
     uses: ./.github/workflows/cd.yml
     with:
       image_tag: v${{ needs.promote.outputs.version }}
