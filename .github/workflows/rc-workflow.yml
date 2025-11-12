@@ -71,6 +71,9 @@ on:
       DUPLO_TOKEN_SALESDEMO:
         description: 'Token for prod environment (salesdemo)'
         required: true
+      DUPLO_TOKEN_SANDBOX:
+        description: 'Token for sandbox environment (sandbox)'
+        required: true
     outputs:
       rc_version:
         description: 'Released RC version'
@@ -245,3 +248,4 @@ jobs:
       DUPLO_TOKEN_TEST10: ${{ secrets.DUPLO_TOKEN_TEST10 }}
       DUPLO_TOKEN_SCRATCH04: ${{ secrets.DUPLO_TOKEN_SCRATCH04 }}
       DUPLO_TOKEN_SALESDEMO: ${{ secrets.DUPLO_TOKEN_SALESDEMO }}
+      DUPLO_TOKEN_SANDBOX: ${{ secrets.DUPLO_TOKEN_SANDBOX }}
