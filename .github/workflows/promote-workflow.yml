@@ -73,6 +73,9 @@ on:
       DUPLO_TOKEN_SALESDEMO:
         description: 'Token for prod environment (salesdemo)'
         required: true
+      DUPLO_TOKEN_SANDBOX:
+        description: 'Token for sandbox environment (sandbox)'
+        required: true
     outputs:
       release_version:
         description: 'Released version'
