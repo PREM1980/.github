@@ -46,6 +46,11 @@ on:
         required: false
         type: string
         default: 'false'
+      skip_docker_steps:
+        description: 'Skip a step - this is used when running pipeline for AI HelpDesk which does not have a docker release'
+        required: false
+        type: string
+        default: 'false'
     secrets:
       REGISTRY_USERNAME:
         description: 'Registry username'
@@ -149,6 +154,7 @@ jobs:
 
       # LOGIN TO CONTAINER REGISTRY
       - name: Login to Container Registry
+        if: ${{ !inputs.skip_docker_steps }}
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
@@ -157,6 +163,7 @@ jobs:
 
       # PULL RC IMAGE AND RE-TAG FOR PRODUCTION
       - name: Re-tag RC image for production
+        if: ${{ !inputs.skip_docker_steps }}
         run: |
           set -euo pipefail
           
@@ -311,7 +318,7 @@ jobs:
   # Deployment job that calls the cd.yml workflow
   deploy-to-prod:
     needs: promote
-    if: ${{ needs.promote.outputs.version != '' }}
+    if: ${{ inputs.deploy_to_prod }}
     uses: ./.github/workflows/cd.yml
     with:
       image_tag: v${{ needs.promote.outputs.version }}
@@ -332,7 +339,7 @@ jobs:
   # setting portal, tenant
   deploy-to-sandbox:
     needs: promote
-    if: ${{ needs.promote.outputs.version != '' }}
+    if: ${{ inputs.deploy_to_prod }}
     uses: ./.github/workflows/cd.yml
     with:
       image_tag: v${{ needs.promote.outputs.version }}
