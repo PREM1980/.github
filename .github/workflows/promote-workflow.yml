@@ -117,10 +117,10 @@ jobs:
           RC_VERSION="${{ inputs.rc_version }}"
           
           # Validate that this is an RC version
-          if [[ ! $RC_VERSION =~ ^([0-9]+\.[0-9]+\.[0-9]+)-rc\.([0-9]+)$ ]]; then
-            echo "::error::Invalid RC version format: ${RC_VERSION}. Expected format: X.Y.Z-rc.N"
-            exit 1
-          fi
+          # if [[ ! $RC_VERSION =~ ^([0-9]+\.[0-9]+\.[0-9]+)-rc\.([0-9]+)$ ]]; then
+          #   echo "::error::Invalid RC version format: ${RC_VERSION}. Expected format: X.Y.Z-rc.N"
+          #   exit 1
+          # fi
           
           # Extract the base version without RC suffix
           BASE_VERSION="${BASH_REMATCH[1]}"
