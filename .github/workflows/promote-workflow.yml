@@ -157,7 +157,7 @@ jobs:
 
       # LOGIN TO CONTAINER REGISTRY
       - name: Login to Container Registry
-        if: ${{ !inputs.skip_docker_steps }}
+        if: ${{ inputs.skip_docker_steps }}
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
@@ -166,7 +166,7 @@ jobs:
 
       # PULL RC IMAGE AND RE-TAG FOR PRODUCTION
       - name: Re-tag RC image for production
-        if: ${{ !inputs.skip_docker_steps }}
+        if: ${{ inputs.skip_docker_steps }}
         run: |
           set -euo pipefail
           
